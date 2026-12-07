@@ -314,8 +314,25 @@ function sheetNota(id){
   var h='<div class="sh-h"><span class="ci xl" style="--c:'+(n.lista?"var(--ac2)":"var(--ac)")+'">'+(n.lista?"🛒":n.fixado?"📌":"📝")+'</span><div><div class="mut">'+(n.lista?"Shopping list item":"Notice")+(n.fixado?" · pinned":"")+'</div><span class="tg'+(n.feito?"":" bad")+'">'+(n.feito?(n.lista?"Bought":"Done"):"Pending")+'</span></div></div>';
   h+='<div class="card" style="padding:14px"><div class="nt" style="font-size:16px">'+esc(n.texto)+'</div></div>';
   h+='<div class="kvs">'+(au?'<div><span>Written by</span><b>'+esc(au.nome)+'</b></div>':'')+'<div><span>For</span><b>'+(pa?esc(pa.nome):"Everyone")+'</b></div>'+(n.data?'<div><span>Date</span><b>'+esc(longDate(n.data))+'</b></div>':'')+(n.criado?'<div><span>Created on</span><b>'+esc(dt(n.criado))+'</b></div>':'')+'</div>';
-  h+='<button class="btn" data-x="ok" style="margin-top:0">'+(n.feito?"↺ ":"✓ ")+noteLab(n)+'</button><div class="row" style="margin-top:8px"><button class="sm" data-x="pin">'+(n.fixado?"Unpin":"📌 Pin to top")+'</button><button class="sm" data-x="del">Delete</button></div>';
-  openSheet(h,function(o){o.querySelector('[data-x="ok"]').onclick=function(){closeSheet();toggleNota(id)};o.querySelector('[data-x="pin"]').onclick=function(){closeSheet();togglePin(id)};o.querySelector('[data-x="del"]').onclick=function(){closeSheet();removeNota(id)}});
+  h+='<button class="btn" data-x="ok" style="margin-top:0">'+(n.feito?"↺ ":"✓ ")+noteLab(n)+'</button><div class="row" style="margin-top:8px"><button class="sm" data-x="ed">✏️ Edit</button><button class="sm" data-x="pin">'+(n.fixado?"Unpin":"📌 Pin")+'</button><button class="sm" data-x="del">Delete</button></div>';
+  openSheet(h,function(o){o.querySelector('[data-x="ed"]').onclick=function(){sheetNotaEdit(id)};o.querySelector('[data-x="ok"]').onclick=function(){closeSheet();toggleNota(id)};o.querySelector('[data-x="pin"]').onclick=function(){closeSheet();togglePin(id)};o.querySelector('[data-x="del"]').onclick=function(){closeSheet();removeNota(id)}});
+}
+function sheetNotaEdit(id){
+  var n=notas.filter(function(i){return i.id===id})[0];if(!n)return;
+  var act=cfg.pessoas.filter(function(p){return p.ativo!==false||p.id===n.para});
+  var h='<div class="sh-h"><span class="ci xl" style="--c:'+(n.lista?"var(--ac2)":"var(--ac)")+'">✏️</span><div><div class="hd" style="font-size:17px">'+(n.lista?"Edit shopping list item":"Edit notice")+'</div></div></div>';
+  h+='<label>'+(n.lista?"Items (one per line)":"Text")+'</label><textarea id="e_t" rows="5" style="width:100%">'+esc(n.texto)+'</textarea>';
+  h+='<div class="row" style="margin-top:8px"><div><label>Date (optional)</label><input id="e_d" type="date" value="'+esc(n.data||"")+'"></div><div><label>Who for</label><select id="e_p"><option value="">Everyone</option>'+act.map(function(p){return '<option value="'+esc(p.id)+'"'+(p.id===n.para?" selected":"")+'>'+esc(p.nome)+'</option>'}).join("")+'</select></div></div>';
+  h+='<button class="btn" data-x="sv">Save changes</button><div class="row" style="margin-top:8px"><button class="sm" data-x="cx">Cancel</button></div>';
+  openSheet(h,function(o){
+    o.querySelector('[data-x="cx"]').onclick=function(){sheetNota(id)};
+    o.querySelector('[data-x="sv"]').onclick=function(){
+      var tx=o.querySelector("#e_t").value.trim();if(!tx){toast("Please write something");return}
+      var upd={texto:tx,data:o.querySelector("#e_d").value||"",para:o.querySelector("#e_p").value||""};
+      logAct("nota_editada",descAny(Object.assign({},n,upd)));closeSheet();
+      if(db){db.collection("notas").doc(id).update(upd).then(function(){toast("Saved ✅")}).catch(function(){msg="You don't have permission.";render()})}else{Object.assign(n,upd);toast("Saved ✅");render()}
+    };
+  });
 }
 function sheetCat(k,scope){
   var pl=scope==="div"?items.filter(inPeriod):items.filter(function(x){return (x.data||"").slice(0,7)===today().slice(0,7)});

@@ -1,4 +1,4 @@
-﻿const V = "compras-v15";
+﻿const V = "compras-v16";
 const SHELL = ["./", "index.html", "estilo.css", "firebase-config.js", "tema.js", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
