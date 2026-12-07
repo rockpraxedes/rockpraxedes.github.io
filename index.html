@@ -3,14 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Divisão de Compras</title>
+<title>My Ireland</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#169B62">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Compras">
+<meta name="apple-mobile-web-app-title" content="My Ireland">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <script src="tema.js"></script>
@@ -114,11 +117,54 @@ button.card.mi{border:1px solid var(--bd)}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
 .ov img{max-width:100%;max-height:78vh;border-radius:8px}
 .ov iframe{width:100%;height:78vh;border:0;background:#fff;border-radius:8px}
+/* My Ireland — visual moderno */
+:root{--r:20px}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:112px;letter-spacing:-.005em}
+header{position:relative;overflow:hidden;padding:24px 18px 68px;border-radius:0 0 34px 34px}
+header::before{content:"";position:absolute;width:300px;height:300px;right:-90px;top:-140px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.30),transparent 70%);pointer-events:none}
+header::after{content:"";position:absolute;width:200px;height:200px;left:-80px;bottom:-130px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.14),transparent 70%);pointer-events:none}
+.hw{position:relative;z-index:1}
+h1{font-size:24px;font-weight:800;letter-spacing:-.03em;margin-bottom:16px}
+.mon{background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:18px;padding:5px}
+.mon button{border-radius:13px;background:rgba(255,255,255,.22)}
+.mon .lb{font-weight:700;font-size:16px}
+.all{border-radius:999px;padding:6px 14px;font-weight:600;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+main{margin-top:-42px}
+.card,.hero,.stat{border-radius:var(--r);border:1px solid color-mix(in srgb,var(--bd) 55%,transparent)}
+.card{padding:16px}
+.hero{padding:20px;background:linear-gradient(160deg,var(--card),color-mix(in srgb,var(--ac) 9%,var(--card)))}
+.hero .big2{font-size:28px;letter-spacing:-.03em;margin:6px 0 8px}
+.hello{font-size:26px;letter-spacing:-.03em;margin:6px 4px 16px}
+.amt,.stat b,.big2{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.stat{padding:14px}.stat b{font-size:22px;font-weight:800}
+.hd{font-weight:600}
+.dh{font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin:18px 4px 8px}
+input,select,textarea{border-radius:14px;padding:13px 14px;font-size:16px;transition:box-shadow .15s,border-color .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 20%,transparent)}
+label{font-weight:500;margin:14px 0 6px}
+.btn{border-radius:16px;padding:15px;font-weight:700;box-shadow:0 10px 22px -10px color-mix(in srgb,var(--ac) 80%,transparent)}
+.sm{border-radius:12px;padding:8px 14px;font-weight:600}
+.chip{border-radius:999px;padding:8px 15px;font-weight:500}
+.who button{border-radius:16px;padding:12px 4px}
+.badge{border-radius:999px;padding:3px 10px}
+.owe{border-radius:14px;padding:10px 12px}
+.bar{height:8px;border-radius:999px}.bar i{border-radius:999px}
+.mi{border-radius:16px}
+.sk{border-radius:20px}
+.tabs{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:616px;margin:0 auto;padding:8px;border:1px solid color-mix(in srgb,var(--bd) 70%,transparent);border-radius:30px;background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:0 14px 36px -10px rgba(0,0,0,.28)}
+.tabs button{border-radius:22px;font-weight:600;padding:8px 2px 6px}
+.tabs button span{display:flex;align-items:center;justify-content:center;height:24px}
+.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs button.fab{margin-top:-30px}
+.tabs button.fab svg{width:26px;height:26px;stroke-width:2.4}
+.tabs button.fab span{border:3px solid var(--card);box-shadow:0 12px 26px -8px color-mix(in srgb,var(--ac) 85%,transparent)}
+.toast{bottom:108px;border-radius:999px;box-shadow:0 10px 30px -8px rgba(0,0,0,.35)}
+.inst{bottom:104px;border-radius:20px}
 </style>
 </head>
 <body>
 <header><div class="hw">
-<h1><span>🧾 Divisão de Compras</span><button class="all" id="allb"></button></h1>
+<h1><span>🇮🇪 My Ireland</span><button class="all" id="allb"></button></h1>
 <div class="mon"><button id="pv">‹</button><div class="lb" id="mlb"></div><button id="nx">›</button></div>
 </div></header>
 <main><div id="warn"></div><div id="view"></div></main>
@@ -540,7 +586,7 @@ function render(){
   $("mlb").textContent=all?"Todos os meses":mlabel(mon);
   var sm=(tab==="lista"||tab==="div");document.querySelector(".mon").style.display=sm?"":"none";$("allb").style.display=sm?"":"none";
   var ab=$("allb");ab.textContent=all?"Todos ✓":"Ver todos";ab.className="all"+(all?" on":"");
-  var t=[["inicio","🏠","Início"],["lista","🧾","Compras"],["nova","＋","Nova"],["avisos","📌","Avisos"],["mais","☰","Mais"]],hl=(tab==="div"||tab==="hist"||tab==="cfg"||tab==="fixas"||tab==="arq")?"mais":tab,sub=(tab==="div"||tab==="hist"||tab==="cfg"||tab==="fixas"||tab==="arq"),nb=nBadge();
+  var t=[["inicio",'<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',"Início"],["lista",'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',"Compras"],["nova",'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',"Nova"],["avisos",'<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',"Avisos"],["mais",'<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',"Mais"]],hl=(tab==="div"||tab==="hist"||tab==="cfg"||tab==="fixas"||tab==="arq")?"mais":tab,sub=(tab==="div"||tab==="hist"||tab==="cfg"||tab==="fixas"||tab==="arq"),nb=nBadge();
   $("nav").innerHTML=t.map(function(x){return '<button data-t="'+x[0]+'" class="'+(x[0]==="nova"?"fab ":"")+(hl===x[0]?"on":"")+'"><span>'+x[1]+'</span>'+x[2]+(x[0]==="avisos"&&nb?'<i class="bdg">'+nb+'</i>':'')+'</button>'}).join("");
   Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){lim=40;tab=b.getAttribute("data-t");msg="";if(tab!=="nova")editId="";render();window.scrollTo(0,0)}});
   var v=$("view");
