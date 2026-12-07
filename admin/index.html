@@ -11,6 +11,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="../firebase-config.js"></script>
 <script src="../versao.js"></script>
 <script src="../tema.js"></script>
@@ -150,7 +151,7 @@ function migrar(){
 
 function bind(v){
   var on=function(sel,fn){Array.prototype.forEach.call(v.querySelectorAll(sel),fn)};
-  var g=$("g_in");if(g)g.onclick=function(){authMsg="";var pr=new firebase.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:"select_account"});auth.signInWithPopup(pr).catch(function(e){authMsg=authErr(e);render()})};
+  var g=$("g_in");if(g)g.onclick=function(){authMsg="";var tc=google.accounts.oauth2.initTokenClient({client_id:"199028481809-aipaa1cgu9tv7h6nu0ed99qn82ge8ps4.apps.googleusercontent.com",scope:"openid email profile",callback:function(r){if(r.error){authMsg=r.error;render();return}auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(null,r.access_token)).catch(function(e){authMsg=authErr(e);render()})},error_callback:function(){authMsg="Sign-in cancelled";render()}});tc.requestAccessToken({prompt:"select_account"})};
   var o=$("g_out");if(o)o.onclick=function(){auth.signOut().then(function(){location.reload()})};
   on(".it",function(e){e.onclick=function(ev){if(ev.target.closest("button,a,input,select,textarea,.det"))return;e.classList.toggle("open")}});
   on("[data-go]",function(b){b.onclick=function(){tab=b.getAttribute("data-go");msg="";render();window.scrollTo(0,0)}});
