@@ -1,11 +1,11 @@
 (function(){
 var K="compras:tema";
-var DEFC={ac:"#169B62",ac2:"#FF883E",x1:"#0E7A4C",x2:"#F2B04A",bg:"#f4f8f3",tx:"#2d3b33"};
+var DEFC={ac:"#169B62",ac2:"#FF883E",x1:"#0E7A4C",x2:"#F2B04A",bg:"#f5f7f4",tx:"#1f2a24"};
 function hex(h){h=h.replace("#","");if(h.length===3)h=h.split("").map(function(c){return c+c}).join("");return[parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)]}
 function mix(a,b,t){var x=hex(a),y=hex(b);return"#"+[0,1,2].map(function(i){var v=Math.round(x[i]*(1-t)+y[i]*t);return(v<16?"0":"")+v.toString(16)}).join("")}
 function lum(h){var c=hex(h).map(function(v){return v/255});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
 var RAW=[
-["irlanda","Irlanda","🇮🇪",0,"#f6f8f5","#2d3b33",["#169B62","#FF883E","#0E7A4C","#7DCBA3","#F2B04A","#5B8E7D"],{hdr:"linear-gradient(150deg,#0B6B43 0%,#169B62 55%,#34C384 100%)",hx:"#ffffff"}],
+["irlanda","Irlanda","☘️",0,"#f5f7f4","#1f2a24",["#169B62","#FF883E","#3B82C4","#8B6FD0","#E5A93B","#E05A6D"],{hdr:"linear-gradient(140deg,#0B6B43 0%,#169B62 60%,#1FB574 100%)",btn:"linear-gradient(135deg,#1FB574,#169B62)",hx:"#ffffff"}],
 ["brasil","Brasil","🇧🇷",0,"#f4faf5","#1f3a2a",["#009C3B","#FFC400","#002776","#3AA66B","#F59E0B","#4C6FBF"],{hdr:"linear-gradient(135deg,#009C3B 0%,#009C3B 45%,#002776 140%)",hx:"#ffffff"}],
 ["vivo","Cores vivas","🌈",0,"#fff6fb","#3b2552",["#7C3AED","#FF2D95","#FF8A00","#00B8D9","#22C55E","#EF4444"],{hdr:"linear-gradient(135deg,#7c3aed,#ff2d95 60%,#ff8a00 135%)",hx:"#ffffff"}],
 ["pastel","Pastel","🍬",0,"#fbf7f4","#5a5f76",["#7FA8D8","#F2A7C3","#A8D5BA","#F7D488","#C3B1E1","#F4B8A0"],{hdr:"linear-gradient(135deg,#bfd8f2,#f6c9da)",hx:"#2e3a58"}],
