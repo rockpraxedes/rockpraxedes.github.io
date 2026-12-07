@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>My Ireland</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#169B62">
@@ -39,7 +40,7 @@ var STORES=["Lidl","Aldi","Tesco","Dunnes","SuperValu"];
 var cfg=JSON.parse(JSON.stringify(DEF)),items=[],itemsAll=[],pre=null,shownTab="inicio",popping=false,exitArm=false,catT=false,whoT=false,fxVar=false,curList=[],curAll=[],hist=[],notas=[],nautor="",nf="pend",ncd=false,user=null,me="",meLoaded=false,needAuth=false,authMsg="",editId="",umePid="",acesso={vinculos:[]},perfil=null,perfilLoaded=false,members=[],cfgLoaded=false,isAdm=false,busyCasa=false,casaMsg="",joinCode="",ntype="aviso",npin=false,nmine=false,parts=null,fixas=[],lim=40,nlim=30,arqCasa=[],arqVer=[],arqTab="casa",uscope="casa",ushare=[],arqShare="",ubusy=false,themeOpen=false,tab="inicio",db=null,ready=false,local=false,msg="",mon=null,all=false,who="",whos=[],pamt={},pedit=false,cat="alim",fc="",q="",toastT;
 var $=function(i){return document.getElementById(i)};
 $("rodape").textContent="Copyright Sergio Praxedes - My Ireland v"+(typeof APP_VERSION==="undefined"?"?":APP_VERSION);
-var pdraft=null,propostas=[],chatCasa=[],chatGeral=[],chatTab="casa",chatPainted=false,chatDraft="",lastSend=0,pubC={},profFoto=null,logsH=[],logsHOk=false,logsHBusy=false,msgsMine=[],autoTry={};
+var pdraft=null,propostas=[],chatCasa=[],chatGeral=[],chatTab="casa",chatPainted=false,chatDraft="",chatOpen=false,chatAvail=false,lastSend=0,pubC={},pubSelf=null,profFoto=null,logsH=[],logsHOk=false,logsHBusy=false,msgsMine=[],autoTry={};
 var FLAG='<svg class="flag" viewBox="0 0 30 20"><rect width="10" height="20" fill="#169B62"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#FF883E"/></svg>';
 function ci(c){return '<span class="ci" style="--c:'+c[3]+'">'+c[1]+'</span>'}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -488,7 +489,7 @@ function viewPessoas(){
 function viewConta(){
   var act=cfg.pessoas.filter(function(p){return p.ativo!==false}),h='';
   if(db&&user)h+='<div class="lst"><div class="rw"><div class="rw-m"><div class="rw-t"><div class="mut">Signed in as</div><div class="hd">'+esc(user.email||"")+'</div></div><button class="sm" id="g_out2">Sign out</button></div></div><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">You are</div></div><select id="me_sel" class="mini">'+act.map(function(p){return '<option value="'+esc(p.id)+'"'+(p.id===me?" selected":"")+'>'+esc(p.nome)+'</option>'}).join("")+'</select></div></div></div>';
-  h+='<div class="lst">'+remRow()+(isAdm?'<a class="rw" href="admin/"><div class="rw-m"><div class="rw-t"><div class="hd">Admin dashboard</div><div class="mut">Users, houses, messages and system</div></div><span class="chev">›</span></div></a>':'')+'</div>';
+  h+='<div class="lst">'+remRow()+(db&&user?'<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Delete my account</div><div class="mut">Erases your profile and your personal house</div></div><button class="sm" id="acc_del">Delete</button></div></div>':'')+(isAdm?'<a class="rw" href="admin/"><div class="rw-m"><div class="rw-t"><div class="hd">Admin dashboard</div><div class="mut">Users, houses, messages and system</div></div><span class="chev">›</span></div></a>':'')+'</div>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 function removeP(id){
@@ -616,12 +617,12 @@ function isShared(){return !!(perfil&&perfil.casaId&&perfil.casaId!==perfil.casa
 function firstName(){var n=(user&&user.displayName||"").trim().split(/\s+/)[0]||(user&&user.email||"").split("@")[0]||"Me";return n.slice(0,30)}
 function needCasa(){return perfilLoaded&&(!perfil||!perfil.casaId)}
 function needWho(){return !!(perfil&&perfil.casaId&&meLoaded&&cfgLoaded&&!P(me))}
-function criaCasa(tries){tries=tries||0;var code=newCode(),ref=db.f.collection("casas").doc(code),pid="p"+Date.now().toString(36);
-  return ref.set({criadaPor:user.uid,criada:Date.now()})
+function criaCasa(ind,tries){tries=tries||0;var code=newCode(),ref=db.f.collection("casas").doc(code),pid="p"+Date.now().toString(36);
+  return ref.set(ind?{criadaPor:user.uid,criada:Date.now(),individual:true}:{criadaPor:user.uid,criada:Date.now()})
     .then(function(){return ref.collection("membros").doc(user.uid).set({email:user.email||"",nome:user.displayName||"",pid:pid,entrou:Date.now()})})
     .then(function(){return ref.collection("config").doc("main").set({cur:"€",orcamento:{},pessoas:[{id:pid,nome:firstName(),pct:100,grupo:"",ativo:true}]})})
     .then(function(){return code})
-    .catch(function(e){if(e&&e.code==="permission-denied"&&tries<3)return criaCasa(tries+1);throw e})}
+    .catch(function(e){if(e&&e.code==="permission-denied"&&tries<3)return criaCasa(ind,tries+1);throw e})}
 function irCasa(code,extra,novo){return db.perfis.doc(user.uid).set(Object.assign({casaId:code},extra||{}),{merge:true}).then(function(){if(novo){try{sessionStorage.setItem("mi:novaCasa",code)}catch(e){}}location.reload()})}
 function entrarCasa(code){return db.f.collection("casas").doc(code).collection("membros").doc(user.uid).set({email:user.email||"",nome:user.displayName||"",entrou:Date.now()},{merge:true}).then(function(){return db.f.collection("casas").doc(code).collection("logs").add({quando:Date.now(),uid:user.uid,email:user.email||"",pid:"",nome:myChatName(),acao:"membro_entrou",detalhe:""}).catch(function(){})}).then(function(){return irCasa(code)})}
 function casaErr(e){busyCasa=false;casaMsg=(e&&e.code==="permission-denied")?"House code not found. Check it and try again.":"Something went wrong ("+((e&&e.message)||e)+"). Try again.";render()}
@@ -634,9 +635,9 @@ function casaAct(a){
   if(a==="share")return shareCode();
   if(a==="join"){var c=cleanCode(joinCode);if(!CODE_RE.test(c)){casaMsg="Enter the 10-character house code.";render();return}busyCasa=true;entrarCasa(c).catch(casaErr);return}
   if(a==="new"){busyCasa=true;criaCasa().then(function(c){return irCasa(c,{},true)}).catch(casaErr);return}
-  if(a==="solo"){busyCasa=true;criaCasa().then(function(c){return irCasa(c,{casaIndividual:c})}).catch(casaErr);return}
+  if(a==="solo"){busyCasa=true;criaCasa(true).then(function(c){return irCasa(c,{casaIndividual:c})}).catch(casaErr);return}
   if(a==="leave"){if(!confirm("Leave this house? You will go back to your personal house. Everything stays here for the others."))return;busyCasa=true;
-    var old=perfil.casaId,pr=perfil.casaIndividual?Promise.resolve(perfil.casaIndividual):criaCasa();
+    var old=perfil.casaId,pr=perfil.casaIndividual?Promise.resolve(perfil.casaIndividual):criaCasa(true);
     db.f.collection("casas").doc(old).collection("logs").add({quando:Date.now(),uid:user.uid,email:user.email||"",pid:me||"",nome:myChatName(),acao:"membro_saiu",detalhe:""}).catch(function(){}).then(function(){return pr}).then(function(ind){return db.perfis.doc(user.uid).set({casaId:ind,casaIndividual:ind},{merge:true})}).then(function(){return db.f.collection("casas").doc(old).collection("membros").doc(user.uid).delete()}).then(function(){location.reload()}).catch(casaErr)}
 }
 function memName(m){var p=P(m.pid);return p?p.nome:(m.nome||"New member")}
@@ -689,7 +690,7 @@ function viewCasaPage(){
   h+='<div class="dh">Currency</div><div class="lst"><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Currency</div></div><select id="c_cur" class="mini">'+["€","£","$"].map(function(m){return '<option'+(m===cfg.cur?" selected":"")+'>'+m+'</option>'}).join("")+'</select></div></div></div>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
-function loadLogsH(){logsHBusy=true;db.collection("logs").orderBy("quando","desc").limit(200).get().then(function(sn){logsH=sn.docs.map(mapDoc);logsHOk=true;logsHBusy=false;render()}).catch(function(){logsHOk=true;logsHBusy=false;msg="Couldn't load the history.";render()})}
+function loadLogsH(){logsHBusy=true;db.collection("logs").orderBy("quando","desc").limit(120).get().then(function(sn){logsH=sn.docs.map(mapDoc);logsHOk=true;logsHBusy=false;render()}).catch(function(){logsHOk=true;logsHBusy=false;msg="Couldn't load the history.";render()})}
 function viewLog(){
   if(!logsHOk)return '<div class="card empty">Loading…</div>';
   var l=logsH.filter(function(x){return x.acao!=="login"&&x.acao!=="vinculo"}),h='<div class="mut intro">Everything that was changed in this house: who did it and when.</div><div class="row" style="margin-bottom:8px"><button class="sm" id="lg_r">Reload</button></div>';
@@ -703,15 +704,15 @@ function viewLog(){
 function resizeFoto(file,cb){var img=new Image(),u=URL.createObjectURL(file);img.onload=function(){var S=160,c=document.createElement("canvas");c.width=c.height=S;var m=Math.min(img.width,img.height),sx=(img.width-m)/2,sy=(img.height-m)/2;c.getContext("2d").drawImage(img,sx,sy,m,m,0,0,S,S);URL.revokeObjectURL(u);cb(c.toDataURL("image/jpeg",.8))};img.onerror=function(){URL.revokeObjectURL(u);toast("Couldn't read that image")};img.src=u}
 function fotoHtml(f,n){return f?'<img id="pf_img" src="'+esc(f)+'" alt="">':'<span id="pf_img" class="pf0">'+esc((n||"?").trim().charAt(0).toUpperCase())+'</span>'}
 function viewPerfil(){
-  var p=perfil||{},f=profFoto!==null?profFoto:(p.foto||""),nm=p.nomeCompleto||user.displayName||"";
+  var p=perfil||{},f=profFoto!==null?profFoto:((pubSelf&&pubSelf.foto)||""),nm=p.nomeCompleto||user.displayName||"";
   return '<div class="card"><div class="pfoto" id="pf_box">'+fotoHtml(f,nm)+'</div><div class="row" style="justify-content:center"><button class="sm go" id="pf_pick">'+(f?"Change photo":"Add photo")+'</button><button class="sm" id="pf_del"'+(f?'':' style="display:none"')+'>Remove</button></div><label>Full name</label><input id="pf_n" value="'+esc(nm)+'" maxlength="80" autocomplete="name"><label>Phone</label><input id="pf_t" type="tel" value="'+esc(p.telefone||"")+'" maxlength="30" autocomplete="tel"><label>Email</label><input value="'+esc(user.email||"")+'" disabled><label>Gender</label><select id="pf_g">'+[["N","Not informed"],["M","Male"],["F","Female"]].map(function(g){return '<option value="'+g[0]+'"'+((p.genero||"N")===g[0]?" selected":"")+'>'+g[1]+'</option>'}).join("")+'</select><label>Notes</label><textarea id="pf_o" rows="3" maxlength="500" style="width:100%">'+esc(p.obs||"")+'</textarea><button class="btn" id="pf_s">Save profile</button><div class="mut" style="margin-top:8px">Your name and photo appear in the chat. Phone, gender and notes are only visible to you and the app administrator.</div></div>'+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 function savePerfil(){
-  var d={nomeCompleto:$("pf_n").value.trim().slice(0,80),telefone:$("pf_t").value.trim().slice(0,30),genero:$("pf_g").value,obs:$("pf_o").value.trim().slice(0,500),foto:profFoto!==null?profFoto:((perfil&&perfil.foto)||"")};
-  db.perfis.doc(user.uid).set(d,{merge:true}).then(function(){return db.f.collection("publicos").doc(user.uid).set({nome:d.nomeCompleto||user.displayName||"",foto:d.foto,atualizado:Date.now()})}).then(function(){profFoto=null;toast("Profile saved ✅")}).catch(function(){msg="Couldn't save the profile.";render()});
+  var foto=profFoto!==null?profFoto:((pubSelf&&pubSelf.foto)||""),d={nomeCompleto:$("pf_n").value.trim().slice(0,80),telefone:$("pf_t").value.trim().slice(0,30),genero:$("pf_g").value,obs:$("pf_o").value.trim().slice(0,500)};
+  db.perfis.doc(user.uid).set(d,{merge:true}).then(function(){return db.f.collection("publicos").doc(user.uid).set({nome:d.nomeCompleto||user.displayName||"",foto:foto,atualizado:Date.now()})}).then(function(){pubSelf={foto:foto};profFoto=null;toast("Profile saved ✅")}).catch(function(){msg="Couldn't save the profile.";render()});
 }
-function pubOf(uid){if(user&&uid===user.uid)return{foto:(perfil&&perfil.foto)||""};return pubC[uid]}
-function loadPub(uid){if(!uid||pubC[uid]!==undefined||(user&&uid===user.uid))return;pubC[uid]={foto:""};db.f.collection("publicos").doc(uid).get().then(function(s){if(s.exists){pubC[uid]={foto:s.data().foto||""};if(tab==="chat")chatPaint();else if(tab==="casa")rq()}}).catch(function(){})}
+function pubOf(uid){if(user&&uid===user.uid)return pubSelf||{foto:""};return pubC[uid]}
+function loadPub(uid){if(!uid||pubC[uid]!==undefined||(user&&uid===user.uid))return;pubC[uid]={foto:""};db.f.collection("publicos").doc(uid).get().then(function(s){if(s.exists){pubC[uid]={foto:s.data().foto||""};if(chatOpen)chatPaint();if(tab==="casa")rq()}}).catch(function(){})}
 function avC(uid,nome){var p=pubOf(uid),f=p&&p.foto,hue=0,i;for(i=0;i<String(uid).length;i++)hue=(hue*31+String(uid).charCodeAt(i))%360;return '<span class="avc" style="background:hsl('+hue+',45%,52%)">'+(f?'<img src="'+esc(f)+'" alt="">':esc(String(nome||"?").trim().charAt(0).toUpperCase()))+'</span>'}
 function chatMsgs(){return chatTab==="casa"?chatCasa:chatGeral}
 function chatHtml(){
@@ -719,25 +720,54 @@ function chatHtml(){
   var out="",last="";
   l.forEach(function(m){loadPub(m.uid);var mine=user&&m.uid===user.uid,d=new Date(m.quando||Date.now()),ds=d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
     if(ds!==last){out+='<div class="cday">'+(ds===today()?"Today":ds===addDays(-1)?"Yesterday":esc(dlabel(ds)))+'</div>';last=ds}
-    out+='<div class="cm'+(mine?" me":"")+'">'+avC(m.uid,m.nome)+'<div class="cb2"><div class="cn">'+esc(chatName(m.nome))+'</div><div class="ct">'+esc(m.texto)+'</div><div class="cmeta">'+esc(d.toLocaleTimeString("en-IE",{hour:"2-digit",minute:"2-digit"}))+(mine?' · <button class="cdel" data-cd="'+esc(m.id)+'">delete</button>':'')+'</div></div></div>'});
+    out+='<div class="cm'+(mine?" me":"")+'">'+avC(m.uid,m.nome)+'<div class="cb2"><div class="cn">'+esc(chatName(m.nome))+'</div><div class="ctx">'+esc(m.texto)+'</div><div class="cmeta">'+esc(d.toLocaleTimeString("en-IE",{hour:"2-digit",minute:"2-digit"}))+(mine?' · <button class="cdel" data-cd="'+esc(m.id)+'">delete</button>':'')+'</div></div></div>'});
   return out;
 }
 function chatMarkSeen(){var mx=0;chatMsgs().forEach(function(m){if((m.quando||0)>mx)mx=m.quando});try{localStorage.setItem(ck(chatTab),String(mx))}catch(e){}}
 function chatUnread(){if(!user)return 0;var c=0;[["casa",chatCasa],["geral",chatGeral]].forEach(function(p){var seen=0;try{seen=+localStorage.getItem(ck(p[0]))||0}catch(e){}p[1].forEach(function(m){if(m.uid!==user.uid&&(m.quando||0)>seen)c++})});return c>99?99:c}
 function chatPaint(){
-  var el=$("chat_list");if(!el)return;
-  var near=!chatPainted||(document.documentElement.scrollHeight-window.scrollY-window.innerHeight)<180;
-  el.innerHTML=chatHtml();chatPainted=true;chatMarkSeen();
+  var el=$("chat_list");if(!el||!chatOpen)return;
+  var near=!chatPainted||(el.scrollHeight-el.scrollTop-el.clientHeight)<90;
+  el.innerHTML=chatHtml();chatPainted=true;chatMarkSeen();chatBadge();
   Array.prototype.forEach.call(el.querySelectorAll("[data-cd]"),function(b){b.onclick=function(){if(!confirm("Delete this message?"))return;var id=b.getAttribute("data-cd");(chatTab==="casa"?db.collection("chat"):db.f.collection("chatGeral")).doc(id).delete().catch(function(){toast("Couldn't delete")})}});
-  if(near)window.scrollTo(0,document.body.scrollHeight);
+  if(near)el.scrollTop=el.scrollHeight;
 }
 function onChat(k){var l=k==="casa"?chatCasa:chatGeral,mx=0;l.forEach(function(m){if((m.quando||0)>mx)mx=m.quando});try{if(localStorage.getItem(ck(k))===null)localStorage.setItem(ck(k),String(mx))}catch(e){}
-  if(tab==="chat"){if(k===chatTab)chatPaint()}else if(!(ready&&typing()))rq()}
+  if(chatOpen){if(k===chatTab)chatPaint();else chatBadge()}else chatBadge()}
 function sendChat(){var inp=$("chat_in"),tx=inp.value.trim();if(!tx)return;if(Date.now()-lastSend<1200){toast("Slow down a little");return}lastSend=Date.now();
   var d={uid:user.uid,nome:myChatName(),texto:tx.slice(0,500),quando:Date.now(),expira:firebase.firestore.Timestamp.fromMillis(Date.now()+15*864e5)};inp.value="";chatDraft="";
   (chatTab==="casa"?db.collection("chat"):db.f.collection("chatGeral")).add(d).catch(function(){toast("Couldn't send")});chatPainted=false}
-function viewChat(){
-  return '<div class="seg"><button data-ct="casa" class="'+(chatTab==="casa"?"on":"")+'">🏠 My house</button><button data-ct="geral" class="'+(chatTab==="geral"?"on":"")+'">🌍 Everyone</button></div>'+(chatTab==="geral"?'<div class="mut intro">Public chat for everyone using My Ireland. Be kind and never share private data such as bank details or addresses.</div>':'')+'<div id="chat_list" class="chat"></div><div class="composer"><input id="chat_in" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Write a message…"><button class="sm go" id="chat_s">Send</button></div>';
+function chatBadge(){var b=$("chat_bdg");if(!b)return;var n=chatUnread();b.textContent=n;b.style.display=n&&!chatOpen?"":"none"}
+function chatTabs(){var w=$("chatwin");if(!w)return;Array.prototype.forEach.call(w.querySelectorAll("[data-ct]"),function(b){b.className=b.getAttribute("data-ct")===chatTab?"on":""});$("chat_intro").style.display=chatTab==="geral"?"":"none"}
+function chatToggle(open){
+  if(open===chatOpen)return;chatOpen=open;
+  $("chatwin").className="chatwin"+(open?" on":"");$("chatfab").style.display=open?"none":(chatAvail?"":"none");
+  if(open){try{history.pushState({t:tab},"")}catch(e){}chatPainted=false;chatTabs();chatPaint()}
+  chatBadge();
+}
+function chatInit(){
+  if($("chatfab"))return;
+  var f=document.createElement("button");f.id="chatfab";f.className="chatfab";f.setAttribute("aria-label","Open chat");f.style.display="none";
+  f.innerHTML='<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg><i class="bdg" id="chat_bdg" style="display:none"></i>';
+  var w=document.createElement("div");w.id="chatwin";w.className="chatwin";
+  w.innerHTML='<div class="chh"><b>Chat</b><button class="chx" id="chat_x" aria-label="Close chat">\u2715</button></div><div class="seg"><button data-ct="casa">\ud83c\udfe0 My house</button><button data-ct="geral">\ud83c\udf0d Everyone</button></div><div class="mut intro" id="chat_intro" style="display:none">Public chat for everyone using My Ireland. Be kind and never share private data such as bank details or addresses.</div><div id="chat_list" class="chat"></div><div class="composer"><input id="chat_in" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Write a message\u2026"><button class="sm go" id="chat_s">Send</button></div>';
+  document.body.appendChild(f);document.body.appendChild(w);
+  f.onclick=function(){chatToggle(true)};$("chat_x").onclick=function(){chatToggle(false)};
+  Array.prototype.forEach.call(w.querySelectorAll("[data-ct]"),function(b){b.onclick=function(){chatTab=b.getAttribute("data-ct");chatPainted=false;chatTabs();chatPaint()}});
+  var ci=$("chat_in");ci.oninput=function(){chatDraft=ci.value};ci.onkeydown=function(e){if(e.key==="Enter")sendChat()};$("chat_s").onclick=sendChat;
+}
+function chatSync(ok){chatInit();chatAvail=ok;if(!ok&&chatOpen)chatToggle(false);$("chatfab").style.display=ok&&!chatOpen?"":"none";chatBadge()}
+var TERMS_KEY="mi:terms:1";
+function termsGate(){
+  var ok=false;try{ok=localStorage.getItem(TERMS_KEY)==="1"}catch(e){}
+  if(ok)return;
+  var o=document.createElement("div");o.className="terms";
+  o.innerHTML='<div class="tbox"><h2>Terms of Use / Termos de Uso</h2><div class="tscroll">'
+  +'<h3>English</h3><p>By using My Ireland you agree that the information you type (such as expenses, notices, messages and your profile), and the images and documents you upload, are stored in the app so it can work for you and the people in your house. Your name and photo may be shown to the people in your house and in the chats you use.</p><p><b>None of this information is used for commercial purposes</b>: it is not sold, rented or used for advertising.</p><p><b>Respect rules:</b> prejudice or discrimination of any kind is not allowed. Do not post about politics, football/sports teams, religion or anything else that may provoke arguments or conflict. Never share private data such as bank details or addresses. Content that breaks these rules may be removed and access may be blocked.</p>'
+  +'<h3>Portugu\u00eas (Brasil)</h3><p>Ao usar o My Ireland voc\u00ea concorda que as informa\u00e7\u00f5es digitadas (como despesas, avisos, mensagens e seu perfil), e as imagens e documentos enviados, sejam armazenados no app para que ele funcione para voc\u00ea e para as pessoas da sua casa. Seu nome e foto podem aparecer para as pessoas da sua casa e nos chats que voc\u00ea usar.</p><p><b>Nenhuma dessas informa\u00e7\u00f5es \u00e9 usada para fins comerciais</b>: nada \u00e9 vendido, alugado ou usado para publicidade.</p><p><b>Regras de respeito:</b> n\u00e3o \u00e9 permitido nenhum tipo de preconceito ou discrimina\u00e7\u00e3o. N\u00e3o fale de pol\u00edtica, times de futebol/esportes, religi\u00e3o ou qualquer assunto que possa provocar desaven\u00e7a. Nunca compartilhe dados privados, como dados banc\u00e1rios ou endere\u00e7os. Conte\u00fados que violem estas regras podem ser removidos e o acesso pode ser bloqueado.</p>'
+  +'</div><button class="btn" id="terms_ok">I agree / Eu aceito</button></div>';
+  document.body.appendChild(o);document.body.style.overflow="hidden";
+  $("terms_ok").onclick=function(){try{localStorage.setItem(TERMS_KEY,"1")}catch(e){}o.remove();document.body.style.overflow=""};
 }
 function viewMsg(){
   var h='<div class="card"><div class="mut">Write to the app administrator: a question, a problem or an idea. Your name, email, phone and house are sent along so he can help you.</div><textarea id="ms_t" rows="5" maxlength="2000" placeholder="Your message…" style="width:100%;margin-top:10px"></textarea><button class="btn" id="ms_s">Send message</button></div>';
@@ -761,14 +791,29 @@ function bindExtra(v){
   var pk=$("pf_pick");if(pk)pk.onclick=function(){var i=document.createElement("input");i.type="file";i.accept="image/*";i.onchange=function(){var f=i.files&&i.files[0];if(f)resizeFoto(f,function(u){profFoto=u;$("pf_box").innerHTML=fotoHtml(u,"");$("pf_del").style.display="";pk.textContent="Change photo"})};i.click()};
   var pdl=$("pf_del");if(pdl)pdl.onclick=function(){profFoto="";$("pf_box").innerHTML=fotoHtml("",($("pf_n").value||"?"));pdl.style.display="none";$("pf_pick").textContent="Add photo"};
   var ps=$("pf_s");if(ps)ps.onclick=savePerfil;
+  var ad=$("acc_del");if(ad)ad.onclick=apagarConta;
   var ms=$("ms_s");if(ms)ms.onclick=sendMsg;
   var lr=$("lg_r");if(lr)lr.onclick=function(){logsHOk=false;render();loadLogsH()};
+  if(tab!=="log")logsHOk=false;
   if(tab==="log"&&!logsHOk&&!logsHBusy&&db&&db.root)loadLogsH();
-  if(tab==="chat"){
-    each("[data-ct]",function(b){b.onclick=function(){chatTab=b.getAttribute("data-ct");chatPainted=false;render()}});
-    var ci=$("chat_in");ci.value=chatDraft;ci.oninput=function(){chatDraft=ci.value};ci.onkeydown=function(e){if(e.key==="Enter")sendChat()};$("chat_s").onclick=sendChat;
-    chatPainted=false;chatPaint();
-  }
+}
+function delQ(q){return q.get().then(function(sn){return Promise.all(sn.docs.map(function(d){return d.ref.delete()}))})}
+function wipeCasa(id){var ref=db.f.collection("casas").doc(id),cols=["lancamentos","historico","notas","fixas","config","logs","chat","propostas"];
+  return Promise.all(cols.map(function(c){return delQ(ref.collection(c))})).then(function(){return ref.collection("arquivos").get()}).then(function(sn){return Promise.all(sn.docs.map(function(d){return delQ(d.ref.collection("partes")).then(function(){return d.ref.delete()})}))}).then(function(){return ref.collection("membros").doc(user.uid).delete()})}
+function apagarConta(){
+  if(!confirm("Delete your account? Your profile, your personal house and your messages will be erased. In shared houses you simply leave: what is already recorded there stays for the others."))return;
+  if(!confirm("This cannot be undone. Delete everything now?"))return;
+  var uid=user.uid,ind=perfil&&perfil.casaIndividual,cur=perfil&&perfil.casaId,f=db.f;busyCasa=true;
+  user.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider()).then(function(){toast("Deleting…");
+    if(cur&&cur!==ind){var cr=f.collection("casas").doc(cur);return delQ(cr.collection("chat").where("uid","==",uid)).then(function(){return cr.collection("membros").doc(uid).delete()})}})
+  .then(function(){return ind?wipeCasa(ind):null})
+  .then(function(){return delQ(f.collection("chatGeral").where("uid","==",uid))})
+  .then(function(){return delQ(f.collection("mensagens").where("uid","==",uid))})
+  .then(function(){return f.collection("publicos").doc(uid).delete()})
+  .then(function(){return db.perfis.doc(uid).delete()})
+  .then(function(){return user.delete()})
+  .then(function(){try{sessionStorage.clear();localStorage.clear()}catch(e){}return f.terminate().then(function(){return f.clearPersistence()}).catch(function(){})})
+  .then(function(){location.reload()},function(e){busyCasa=false;msg="Couldn't finish deleting the account ("+((e&&e.code)||(e&&e.message)||"error")+"). Try again.";render()});
 }
 function authErr(e){var c=e&&e.code||"";
   if(c==="auth/unauthorized-domain")return "Domain not authorised. In Firebase: Authentication → Settings → Authorized domains → add "+location.host+".";
@@ -777,7 +822,7 @@ function authErr(e){var c=e&&e.code||"";
   if(c==="auth/popup-closed-by-user"||c==="auth/cancelled-popup-request")return "Sign-in cancelled.";
   return "Couldn't sign in ("+(c||(e&&e.message)||"error")+").";
 }
-function viewLogin(){return '<div class="card login">'+FLAG+'<h2>My Ireland</h2><div class="mut">Expenses, bills and household notices in one place. Sign in with your Google account.</div><button class="btn" id="g_in">Sign in with Google</button>'+(authMsg?'<div class="warn" style="margin:14px 0 0;text-align:left">'+esc(authMsg)+'</div>':'')+'</div>'}
+function viewLogin(){return '<div class="card login">'+FLAG+'<h2>My Ireland</h2><div class="mut">Expenses, bills and household notices in one place. Sign in with your Google account.</div><button class="btn" id="g_in">Sign in with Google</button>'+(/FBAN|FBAV|Instagram|Messenger|MicroMessenger|Line\//i.test(navigator.userAgent)?'<div class="warn" style="margin:14px 0 0;text-align:left">Google sign-in does not work inside this app. Open the link in Chrome or Safari.</div>':'')+'<div class="mut" style="margin-top:14px;font-size:12px">By signing in you agree that your name and photo are shown to the people in your house and in the chats you use. You can delete your account at any time in Settings → Account.</div>'+(authMsg?'<div class="warn" style="margin:14px 0 0;text-align:left">'+esc(authMsg)+'</div>':'')+'</div>'}
 function viewCasa(){var nm=user.displayName?user.displayName.split(" ")[0]:"";
   return '<div class="card login">'+FLAG+'<h2>Welcome'+(nm?', '+esc(nm):'')+'</h2><div class="mut">Where do you want to keep your expenses and notices?</div><label>I have a house code</label><input id="cs_code" placeholder="XXXXX-XXXXX" autocapitalize="characters" autocomplete="off" value="'+esc(joinCode)+'"><button class="btn" data-cs="join">Join house</button><div class="sep">or</div><button class="btn alt" data-cs="new" style="margin-top:0">Create a house</button><div class="mut" style="margin-top:6px">You get a code to share with the people you live with.</div><div class="sep">or</div><button class="btn alt" data-cs="solo" style="margin-top:0">Just me</button><div class="mut" style="margin-top:6px">A personal house. You can join a shared one later in Settings.</div>'+(casaMsg?'<div class="warn" style="margin:14px 0 0;text-align:left">'+esc(casaMsg)+'</div>':'')+'<button class="sm" id="g_out2">Sign out</button></div>'}
 function viewWho(){var taken=members.filter(function(m){return m.id!==user.uid&&m.pid}).map(function(m){return m.pid}),act=cfg.pessoas.filter(function(p){return p.ativo!==false&&taken.indexOf(p.id)<0});
@@ -803,7 +848,7 @@ function viewDoar(){
   if(doarOpt==="eur")h+='<div class="card"><div class="mut">IBAN</div><span class="cod" style="font-size:19px;letter-spacing:.06em">BE27 9051 3928 8973</span><div class="mut" style="text-align:center">'+esc(nm)+'</div><div class="row" style="margin-top:10px"><button class="sm go" data-cp="BE27 9051 3928 8973">Copy IBAN</button><button class="sm" data-cp="'+esc(nm)+'">Copy name</button></div></div>';
   return h;
 }
-function ptitle(){return tab==="nova"&&editId?"Edit expense":({lista:"Expenses",div:"Expenses",nova:"New expense",avisos:"Noticeboard",mais:"Settings",pessoas:"People",tema:"Appearance",orc:"Limits",doar:"Support the app",conta:"Account",casa:"My house",perfil:"My profile",log:"History",msg:"Message the admin",chat:"Chat",fixas:"Recurring bills",arq:"Files",hist:"Bin"})[tab]||""}
+function ptitle(){return tab==="nova"&&editId?"Edit expense":({lista:"Expenses",div:"Expenses",nova:"New expense",avisos:"Noticeboard",mais:"Settings",pessoas:"People",tema:"Appearance",orc:"Limits",doar:"Support the app",conta:"Account",casa:"My house",perfil:"My profile",log:"History",msg:"Message the admin",fixas:"Recurring bills",arq:"Files",hist:"Bin"})[tab]||""}
 function render(){
   if(tab!==shownTab){shownTab=tab;if(!popping){try{history.pushState({t:tab},"")}catch(e){}}}popping=false;
   if(tab!=="nova"){pre=null;catT=false;whoT=false}
@@ -814,20 +859,20 @@ function render(){
   var sm=(tab==="lista"||tab==="div");document.querySelector(".mon").style.display=sm?"":"none";$("allb").style.display=sm?"":"none";
   var ab=$("allb");ab.textContent=all?"All ✓":"View all";ab.className="all"+(all?" on":"");
   var tb=temaLer();$("thb").textContent=temaBuild(tb.id,tb.c).dark?"☀️":"🌙";
-  var sub=SUBS.indexOf(tab)>-1,hl=sub?"mais":tab==="div"?"lista":tab,nb=nBadge(),cb=chatUnread();
-  var t=[["inicio",'<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',"Home"],["lista",'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',"Expenses"],["nova",'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',"Add"],["avisos",'<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',"Notices"],["chat",'<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg>',"Chat"],["mais",'<svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',"Settings"]];
-  $("nav").innerHTML=t.map(function(x){return '<button data-t="'+x[0]+'" class="'+(x[0]==="nova"?"fab ":"")+(hl===x[0]?"on":"")+'"><span>'+x[1]+'</span>'+x[2]+(x[0]==="avisos"&&nb?'<i class="bdg">'+nb+'</i>':x[0]==="chat"&&cb?'<i class="bdg">'+cb+'</i>':'')+'</button>'}).join("");
+  var sub=SUBS.indexOf(tab)>-1,hl=sub?"mais":tab==="div"?"lista":tab,nb=nBadge();
+  var t=[["inicio",'<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',"Home"],["lista",'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',"Expenses"],["nova",'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',"Add"],["avisos",'<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',"Notices"],["mais",'<svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',"Settings"]];
+  $("nav").innerHTML=t.map(function(x){return '<button data-t="'+x[0]+'" class="'+(x[0]==="nova"?"fab ":"")+(hl===x[0]?"on":"")+'"><span>'+x[1]+'</span>'+x[2]+(x[0]==="avisos"&&nb?'<i class="bdg">'+nb+'</i>':'')+'</button>'}).join("");
   Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){lim=40;tab=b.getAttribute("data-t");msg="";if(tab!=="nova")editId="";render();window.scrollTo(0,0)}});
   var v=$("view");
   if(local&&!cfg.pessoas.length){cfg.pessoas=[{id:"p0",nome:"You",pct:100,grupo:"",ativo:true}];pmap=null;me=me||"p0"}
   var gate=db&&(needAuth||(user&&(needCasa()||needWho())));
-  $("nav").style.display=gate?"none":"";
+  $("nav").style.display=gate?"none":"";chatSync(!!(db&&user&&ready&&!gate));
   if(db&&needAuth){v.innerHTML=viewLogin();bindAuth(v);return}
   if(!ready){v.innerHTML='<div class="sk"></div><div class="sk"></div><div class="sk s"></div>';return}
   if(db&&user&&needCasa()){v.innerHTML=viewCasa();bindAuth(v);return}
   if(db&&user&&needWho()){v.innerHTML=viewWho();bindAuth(v);return}
   var list=items.filter(inPeriod),listAll=itemsAll.filter(inPeriod);
-  v.innerHTML=(tab==="inicio"?"":'<div class="pt">'+(sub?'<button class="back" data-go="mais" aria-label="Back">‹</button>':'')+'<h2>'+esc(ptitle())+'</h2></div>')+(tab==="inicio"?viewInicio():tab==="nova"?viewNova():tab==="lista"?viewLista(list):tab==="div"?viewDiv(list,listAll):tab==="hist"?viewHist():tab==="avisos"?viewAvisos():tab==="mais"?viewMais():tab==="fixas"?viewFixas():tab==="arq"?viewArq():tab==="pessoas"?viewPessoas():tab==="tema"?viewTema():tab==="orc"?viewOrc():tab==="doar"?viewDoar():tab==="casa"?viewCasaPage():tab==="perfil"?viewPerfil():tab==="log"?viewLog():tab==="msg"?viewMsg():tab==="chat"?viewChat():viewConta());
+  v.innerHTML=(tab==="inicio"?"":'<div class="pt">'+(sub?'<button class="back" data-go="mais" aria-label="Back">‹</button>':'')+'<h2>'+esc(ptitle())+'</h2></div>')+(tab==="inicio"?viewInicio():tab==="nova"?viewNova():tab==="lista"?viewLista(list):tab==="div"?viewDiv(list,listAll):tab==="hist"?viewHist():tab==="avisos"?viewAvisos():tab==="mais"?viewMais():tab==="fixas"?viewFixas():tab==="arq"?viewArq():tab==="pessoas"?viewPessoas():tab==="tema"?viewTema():tab==="orc"?viewOrc():tab==="doar"?viewDoar():tab==="casa"?viewCasaPage():tab==="perfil"?viewPerfil():tab==="log"?viewLog():tab==="msg"?viewMsg():viewConta());
   var each=function(sel,fn){Array.prototype.forEach.call(v.querySelectorAll(sel),fn)};
   each(".bar i",function(e){if(e.hasAttribute("data-bw"))setTimeout(function(){e.style.width=e.getAttribute("data-bw")+"%"},30)});
   each("[data-sc]",function(b){b.onclick=function(){sheetItem(b.getAttribute("data-sc"))}});
@@ -929,6 +974,7 @@ syncPal();
 try{history.replaceState({t:"root"},"");history.pushState({t:"inicio"},"")}catch(e){}
 window.addEventListener("popstate",function(e){
   var sh=document.querySelector(".sov"),ov=document.querySelector(".ov"),t2=(e.state&&e.state.t)||"root";
+  if(chatOpen&&!sh&&!ov){chatToggle(false);return}
   if(sh||ov){closeSheet();if(ov)ov.remove();try{history.pushState({t:tab},"")}catch(x){}return}
   if(t2==="root"){
     if(exitArm){exitArm=false;history.back();return}
@@ -941,7 +987,7 @@ window.addEventListener("popstate",function(e){
 $("pv").onclick=function(){shift(-1)};$("nx").onclick=function(){shift(1)};
 $("allb").onclick=function(){all=!all;render()};
 $("thb").onclick=function(){var st=temaLer(),cur=temaBuild(st.id,st.c);temaSalvar(cur.dark?"irlanda":"noite",st.c);syncPal();render()};
-render();
+termsGate();render();
 var t=setTimeout(function(){if(!ready){local=true;ready=true;render()}},10000);
 function typing(){var a=document.activeElement;return a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA")}
 function fbDb(){
@@ -971,6 +1017,7 @@ function startData(){
   db.collection("membros").onSnapshot(function(sn){members=mapA(sn);acesso={vinculos:members.map(function(m){return{email:(m.email||"").toLowerCase(),pid:m.pid||"",nome:m.nome||""}})};if(ready&&typing())return;rq()},function(){});
   db.collection("notas").onSnapshot(function(s){notas=s.docs.map(function(d){return Object.assign({id:d.id},d.data())});if(ready&&!typing())rq()},function(){});
   db.collection("historico").onSnapshot(function(s){hist=s.docs.map(function(d){return Object.assign({id:d.id},d.data())});if(ready&&!typing())rq()},function(){});
+  db.f.collection("publicos").doc(user.uid).get().then(function(s){pubSelf={foto:s.exists?(s.data().foto||""):""};rq()}).catch(function(){});
   db.collection("propostas").orderBy("criada","desc").limit(30).onSnapshot(function(sn){propostas=mapA(sn);pendProps().forEach(function(x){if(members.length&&members.every(function(m){return (x.aprovacoes||{})[m.id]})&&!autoTry[x.id]){autoTry[x.id]=1;tentaAplicar(x.id,null)}});if(ready&&typing())return;rq()},function(){});
   db.collection("chat").where("quando",">=",Date.now()-15*864e5).orderBy("quando","desc").limit(80).onSnapshot(function(sn){chatCasa=mapA(sn).reverse();onChat("casa")},function(){});
   db.f.collection("chatGeral").where("quando",">=",Date.now()-15*864e5).orderBy("quando","desc").limit(80).onSnapshot(function(sn){chatGeral=mapA(sn).reverse();onChat("geral")},function(){});
@@ -994,7 +1041,7 @@ function watchMembro(){
   },function(){if(busyCasa)return;db.perfis.doc(user.uid).set({casaId:""},{merge:true}).catch(function(){})});
 }
 function onPerfil(s){
-  if(!s.exists&&s.metadata.fromCache)return;
+  if(!s.exists&&(s.metadata.fromCache||busyCasa))return;
   var first=!perfilLoaded;perfilLoaded=true;perfil=s.exists?s.data():null;
   if(!perfil){clearTimeout(t);ready=true;db.perfis.doc(user.uid).set({email:user.email||"",nome:user.displayName||"",criado:Date.now(),ultimoAcesso:Date.now(),casaId:"",casaIndividual:""}).catch(function(){});lastTouch=Date.now();render();return}
   if(first)touch();
