@@ -7,71 +7,39 @@
 <meta name="theme-color" content="#169B62">
 <title>Admin · My Ireland</title>
 <link rel="icon" href="../icons/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="../firebase-config.js"></script>
+<script src="../versao.js"></script>
 <script src="../tema.js"></script>
 <link rel="stylesheet" href="../estilo.css">
 <style>
-.chart{display:flex;align-items:flex-end;gap:8px;height:120px;margin-top:14px}
-.chart div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;font-size:11px;color:var(--mut)}
-.chart i{display:block;width:100%;min-height:3px;background:var(--ac);border-radius:8px 8px 3px 3px;transition:height .6s}
-.chart div.cur i{background:var(--ac2)}
-.chart b{font-size:10.5px;color:var(--tx);font-weight:600}
-.seg button span{opacity:.6;font-weight:500}
-.seg{overflow-x:auto}
-.seg button{white-space:nowrap}
-.al{display:flex;gap:12px;align-items:center;padding:11px 14px;border-top:1px solid var(--bd);font-size:13.5px}
-.al:first-child{border-top:0}
-.al .e{font-size:18px}
-.al .t{flex:1;min-width:0}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--bd);font-size:13.5px}
 .kv:first-child{border-top:0}
 .kv span:first-child{color:var(--mut)}
+.dot2{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--bd)}
+.dot2.on{background:var(--ac)}
+.dot2.rec{background:var(--ac2)}
 </style>
 </head>
 <body>
 <header><div class="hw"><h1><span class="brand"><svg class="flag" viewBox="0 0 30 20"><rect width="10" height="20" fill="#169B62"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#FF883E"/></svg>My Ireland <span class="tg">ADMIN</span></span><a class="all" href="../">← App</a></h1></div></header>
 <main><div id="view"></div></main>
+<footer class="rodape" id="rodape"></footer>
 <div class="tabs" id="nav"></div>
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function dt(ms){return ms?new Date(ms).toLocaleString("en-IE",{dateStyle:"short",timeStyle:"short"}):"—"}
-function pad(n){return String(n).padStart(2,"0")}
-function today(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
-function br(d){return d?d.split("-").reverse().join("/"):""}
-var tab="painel",dsub="gastos",user=null,needAuth=false,notAdmin=false,msg="",authMsg="",q="",fa="",fu="",lim=80,cur="€",toastT;
-var A={emails:[],vinculos:[]},cfgP=[],usuarios=[],solic=[],lanc=[],hist=[],notas=[],fixas=[],arqs=[],logs=[],logsOk=false,started=false,auth=null,root=null;
-var LEG={p0:1/3,p1:1/3,p2:1/3};
-var CATS=[["alim","🛒","Groceries","#169B62"],["aluguel","🏠","Rent","#FF883E"],["contas","💡","Bills","#3B82C4"],["transp","🚌","Transport","#8B6FD0"],["saude","💊","Health","#E05A6D"],["lazer","🎉","Leisure","#E5A93B"],["assin","📺","Subscriptions","#5B8E7D"],["casa","🧰","Household","#B08A6A"],["outros","📦","Other","#9A9A8A"]];
-var LAB={compra_nova:"🧾 New expense",compra_editada:"✏️ Expense edited",apagou_compra:"🗑️ Deleted expense",desfez_acerto:"↩️ Undid settlement",acerto_pago:"💸 Settlement paid",restaurou:"♻️ Restored",nota_nova:"📝 New notice",nota_feita:"✅ Notice done",nota_reaberta:"⬜ Notice reopened",nota_editada:"✏️ Notice edited",apagou_nota:"🗑️ Deleted notice",config:"⚙️ Settings",vinculo:"🔗 Link",login:"🔐 Login",admin_acesso:"🛠️ Admin: access",admin_lixeira:"🛠️ Admin: bin",admin_import:"🛠️ Admin: imported backup",admin_dados:"🛠️ Admin: data",fixa_criada:"🔁 Recurring bill created",fixa_removida:"🗑️ Recurring bill removed",arquivo_enviado:"📁 File uploaded",arquivo_compartilhado:"🤝 File shared",arquivo_apagado:"🗑️ File deleted",aviso_fixado:"📌 Pinned notice",aviso_desafixado:"📍 Unpinned notice",desfez_lancamento:"↩️ Undid entry"};
-function catOf(k){for(var i=0;i<CATS.length;i++)if(CATS[i][0]===k)return CATS[i];return CATS[8]}
-function ci(c){return '<span class="ci" style="--c:'+c[3]+'">'+c[1]+'</span>'}
-function pessoas(){return cfgP.length?cfgP:[{id:"p0",nome:"Glauber",pct:33.33,grupo:""},{id:"p1",nome:"Sergio",pct:33.33,grupo:"Couple"},{id:"p2",nome:"Carla",pct:33.34,grupo:"Couple"}]}
-function pn(id){var p=pessoas().filter(function(x){return x.id===id})[0];return p?p.nome:(id?"(removed)":"—")}
-function popts(sel){return pessoas().filter(function(p){return p.ativo!==false}).map(function(p){return '<option value="'+esc(p.id)+'"'+(p.id===sel?" selected":"")+'>'+esc(p.nome)+'</option>'}).join("")}
-function fmt(c){return cur+" "+((c||0)/100).toLocaleString("en-IE",{minimumFractionDigits:2,maximumFractionDigits:2})}
-function pctf(n){return (+n).toLocaleString("en-IE",{maximumFractionDigits:2})}
-function norm(id){return typeof id==="number"?"p"+id:id}
-function payerId(x){return norm(x.pid!=null?x.pid:x.pagador)}
-function pays(x){if(x.pagos){var o={},n=0;for(var k in x.pagos){if(x.pagos[k]>0){o[norm(k)]=x.pagos[k];n++}}if(n)return o}var o2={};o2[payerId(x)]=x.valor;return o2}
-function payName(x){var p=pays(x),g={};for(var id in p){var k=gk(id);g[k]=(g[k]||0)+p[id]}return Object.keys(g).sort(function(a,b){return g[b]-g[a]}).map(gname).join(" + ")}
-function isC(x){return x.tipo!=="acerto"}
-function sum(a){return a.reduce(function(s,x){return s+(x.valor||0)},0)}
-function mkey(off){var d=new Date(),n=new Date(d.getFullYear(),d.getMonth()+off,1);return n.getFullYear()+"-"+pad(n.getMonth()+1)}
-function toast(t){clearTimeout(toastT);var o=document.querySelector(".toast");if(o)o.remove();var e=document.createElement("div");e.className="toast";e.textContent=t;document.body.appendChild(e);toastT=setTimeout(function(){e.remove()},2200)}
+var DIA=864e5;
+function startOfToday(){var d=new Date();d.setHours(0,0,0,0);return d.getTime()}
+function rel(ms){if(!ms)return "never";var d=Math.floor((startOfToday()-new Date(ms).setHours(0,0,0,0))/DIA);return d<=0?"today":d===1?"yesterday":d+" days ago"}
+function hash4(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return h.toString(16).toUpperCase().padStart(8,"0").slice(0,4)}
+function toast(t){clearTimeout(toast.t);var o=document.querySelector(".toast");if(o)o.remove();var e=document.createElement("div");e.className="toast";e.textContent=t;document.body.appendChild(e);toast.t=setTimeout(function(){e.remove()},2200)}
 function typing(){var a=document.activeElement;return a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)}
 function rr(){if(!typing())render()}
-function mp(d){return Object.assign({id:d.id},d.data())}
-function logAdm(a,d){try{root.collection("logs").add({quando:Date.now(),uid:user.uid,email:user.email||"",pid:"",nome:"Admin",acao:a,detalhe:d||""}).catch(function(){})}catch(e){}}
-function dl(name,text,type){var b=new Blob([text],{type:type||"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(a.href)},500)}
-function csv(rows){return "\ufeff"+rows.map(function(r){return r.map(function(c){return '"'+String(c==null?"":c).replace(/"/g,'""')+'"'}).join(",")}).join("\r\n")}
 function authErr(e){var c=e&&e.code||"";
   if(c==="auth/unauthorized-domain")return "Domain not authorised (Firebase → Authentication → Settings → Authorized domains).";
   if(c==="auth/operation-not-allowed")return "Google sign-in is disabled (Firebase → Authentication → Sign-in method).";
@@ -79,175 +47,90 @@ function authErr(e){var c=e&&e.code||"";
   if(c==="auth/popup-closed-by-user"||c==="auth/cancelled-popup-request")return "Sign-in cancelled.";
   return "Could not sign in ("+(c||(e&&e.message)||"error")+").";
 }
-try{firebase.initializeApp(FIREBASE_CONFIG);auth=firebase.auth();root=firebase.firestore().collection("grupos").doc(GRUPO)}catch(e){auth=null}
 
-function gk(id){var p=pessoas().filter(function(x){return x.id===id})[0],g=p&&(p.grupo||"").trim().toLowerCase();return g?"g:"+g:"p:"+id}
-function gname(k){var m=pessoas().filter(function(p){return gk(p.id)===k}).map(function(p){return p.nome});return m.length?m.join(" and "):"(removed)"}
-function balances(list){
-  var n={};function add(k,v){n[k]=(n[k]||0)+v}
-  list.forEach(function(x){
-    if(x.tipo==="acerto"){add(gk(norm(x.de)),x.valor);add(gk(norm(x.para)),-x.valor)}
-    else{var d=x.div||LEG;for(var id in d)add(gk(id),-x.valor*d[id]);var py=pays(x);for(var q2 in py)add(gk(q2),py[q2])}
-  });
-  for(var k in n)n[k]=Math.round(n[k]);return n;
-}
-function settle(n){
-  var d=[],c=[],out=[],i=0,j=0;
-  for(var k in n){if(n[k]<-1)d.push({k:k,v:-n[k]});else if(n[k]>1)c.push({k:k,v:n[k]})}
-  d.sort(function(a,b){return b.v-a.v});c.sort(function(a,b){return b.v-a.v});
-  while(i<d.length&&j<c.length){var m=Math.min(d[i].v,c[j].v);out.push({de:d[i].k,para:c[j].k,valor:m});d[i].v-=m;c[j].v-=m;if(d[i].v<=1)i++;if(c[j].v<=1)j++}
-  return out;
-}
+var tab="painel",user=null,needAuth=false,notAdmin=false,adminOk=false,msg="",authMsg="",q="",flt="",perfis=[],perfisOk=false,mig="",migBusy=false,auth=null,f=null,started=false;
+$("rodape").textContent="Copyright Sergio Praxedes - My Ireland v"+(typeof APP_VERSION==="undefined"?"?":APP_VERSION);
+try{firebase.initializeApp(FIREBASE_CONFIG);auth=firebase.auth();f=firebase.firestore()}catch(e){auth=null}
 
 function start(){
   if(started)return;started=true;
-  var perm=function(e){if(e&&e.code==="permission-denied"){notAdmin=true;render()}};
-  root.collection("admin").doc("acesso").onSnapshot(function(s){var d=s.exists?s.data():{};A={emails:d.emails||[],vinculos:d.vinculos||[]};rr()},function(){});
-  root.collection("config").doc("main").onSnapshot(function(s){if(s.exists){var d=s.data();cfgP=d.pessoas||[];cur=d.cur||"€"}rr()},function(){});
-  root.collection("usuarios").onSnapshot(function(s){usuarios=s.docs.map(mp);rr()},function(){});
-  root.collection("solicitacoes").onSnapshot(function(s){solic=s.docs.map(mp);rr()},perm);
-  root.collection("lancamentos").onSnapshot(function(s){lanc=s.docs.map(mp);rr()},function(){});
-  root.collection("historico").onSnapshot(function(s){hist=s.docs.map(mp);rr()},function(){});
-  root.collection("notas").onSnapshot(function(s){notas=s.docs.map(mp);rr()},function(){});
-  root.collection("fixas").onSnapshot(function(s){fixas=s.docs.map(mp);rr()},function(){});
-  root.collection("arquivos").where("escopo","==","casa").onSnapshot(function(s){arqs=s.docs.map(mp);rr()},function(){});
-  loadLogs();
+  f.collection("admins").doc(user.uid).get().then(function(s){
+    if(!s.exists){notAdmin=true;render();return}
+    adminOk=true;
+    f.collection("perfis").onSnapshot(function(sn){perfis=sn.docs.map(function(d){return Object.assign({id:d.id},d.data())});perfisOk=true;rr()},function(e){msg="Could not load users: "+(e&&e.message);perfisOk=true;render()});
+    render();
+  }).catch(function(){notAdmin=true;render()});
 }
-function loadLogs(){root.collection("logs").orderBy("quando","desc").limit(500).get().then(function(s){logs=s.docs.map(mp);logsOk=true;render()}).catch(function(e){if(e&&e.code==="permission-denied"){notAdmin=true}else{msg="Error loading the activity log: "+(e&&e.message)}logsOk=true;render()})}
-function saveAcesso(v,txt){return root.collection("admin").doc("acesso").set({emails:v.map(function(x){return x.email}),vinculos:v,atualizado:Date.now(),por:user.email||""}).then(function(){logAdm("admin_acesso",txt);toast("Salvo ✅")}).catch(function(e){msg="Error: "+(e&&e.message);render()})}
-function addVinc(email,pid,txt){email=String(email||"").trim().toLowerCase();if(email.indexOf("@")<1){msg="Enter a valid email address.";render();return Promise.resolve()}
-  var v=A.vinculos.filter(function(x){return x.email!==email});v.push({email:email,pid:pid});return saveAcesso(v,txt||("approved "+email+" → "+pn(pid)))}
-function lastLogin(email){var m=0;logs.forEach(function(l){if(l.acao==="login"&&(l.email||"").toLowerCase()===email&&l.quando>m)m=l.quando});return m}
-function trashItem(col,id){
-  var arr=col==="notas"?notas:lanc,x=arr.filter(function(i){return i.id===id})[0];if(!x||!confirm("Move to the Bin?"))return;
-  var rec=Object.assign({},x);delete rec.id;rec.apagadoEm=Date.now();rec.apagadoPor="admin";
-  root.collection("historico").add(rec).then(function(){return root.collection(col).doc(id).delete()}).then(function(){logAdm("admin_dados","moved to the bin: "+(x.local||x.texto||x.tipo));toast("Moved to the Bin")}).catch(function(e){msg="Error: "+(e&&e.message);render()});
-}
-function restoreItem(id){
-  var x=hist.filter(function(i){return i.id===id})[0];if(!x)return;
-  var rec=Object.assign({},x);delete rec.id;delete rec.apagadoEm;delete rec.apagadoPor;
-  root.collection(x.tipo==="nota"?"notas":"lancamentos").add(rec).then(function(){return root.collection("historico").doc(id).delete()}).then(function(){logAdm("admin_dados","restored "+(x.local||x.texto||x.tipo));toast("Restored ♻️")}).catch(function(e){msg="Error: "+(e&&e.message);render()});
-}
-function delDoc(col,id,txt){if(!confirm("Delete permanently"+(txt?": "+txt:"")+"? This cannot be undone."))return;root.collection(col).doc(id).delete().then(function(){logAdm("admin_dados","permanently deleted ("+col+"): "+(txt||id));toast("Deleted")}).catch(function(e){msg="Error: "+(e&&e.message);render()})}
-function delArq(id){var a=arqs.filter(function(x){return x.id===id})[0];if(!a||!confirm("Permanently delete the file \""+a.nome+"\"?"))return;
-  var ref=root.collection("arquivos").doc(id);
-  ref.collection("partes").get().then(function(sn){return Promise.all(sn.docs.map(function(d){return ref.collection("partes").doc(d.id).delete()}))}).then(function(){return ref.delete()}).then(function(){logAdm("admin_dados","deleted file "+a.nome);toast("File deleted")}).catch(function(e){msg="Error: "+(e&&e.message);render()})}
-function batchDel(refs,done){var f=firebase.firestore(),i=0;(function next(){if(i>=refs.length){done();return}var b=f.batch();refs.slice(i,i+400).forEach(function(r){b.delete(r)});i+=400;b.commit().then(next).catch(function(e){msg="Error: "+(e&&e.message);render()})})()}
-function pruneLogs(days){var cut=Date.now()-days*864e5;
-  root.collection("logs").where("quando","<",cut).get().then(function(s){if(!s.size){toast("Nothing to clear");return}if(!confirm("Delete "+s.size+" activity entries older than "+days+" days?"))return;batchDel(s.docs.map(function(d){return d.ref}),function(){logAdm("admin_dados","cleared "+s.size+" old activity entries");loadLogs();toast("Activity log cleared")})}).catch(function(e){msg="Error: "+(e&&e.message);render()})}
-function fetchAll(){var cols=["lancamentos","historico","notas","config","usuarios","logs","fixas"],out={};
-  return Promise.all(cols.map(function(c){return root.collection(c).get().then(function(s){out[c]=s.docs.map(mp)})})).then(function(){return root.collection("admin").doc("acesso").get()}).then(function(s){out.admin=s.exists?[Object.assign({id:"acesso"},s.data())]:[];return out})}
-function importar(file){var r=new FileReader();r.onload=function(){var j;try{j=JSON.parse(r.result)}catch(e){msg="Invalid file.";render();return}
-  var cols=["lancamentos","historico","notas","config","usuarios","logs","fixas"],ops=[];
-  cols.forEach(function(c){(j[c]||[]).forEach(function(d){var data=Object.assign({},d),id=data.id;delete data.id;ops.push([c,id,data])})});
-  if(!ops.length){msg="Nothing to import.";render();return}
-  if(!confirm("Import "+ops.length+" records? Records with the same ID will be overwritten."))return;
-  var f=firebase.firestore(),i=0;
-  (function next(){if(i>=ops.length){logAdm("admin_import",ops.length+" records");msg="Import complete ("+ops.length+" records).";render();return}
-    var b=f.batch();ops.slice(i,i+400).forEach(function(o){b.set(o[1]?root.collection(o[0]).doc(o[1]):root.collection(o[0]).doc(),o[2])});i+=400;
-    b.commit().then(next).catch(function(e){msg="Import error: "+(e&&e.message);render()})})();
-};r.readAsText(file)}
-
+function ult(p){return p.ultimoAcesso||p.criado||0}
+function ativosDesde(ms){return perfis.filter(function(p){return ult(p)>=ms})}
+function tipoCasa(p){return !p.casaId?"No house yet":p.casaId===p.casaIndividual?"Personal house":"Shared house #"+hash4(p.casaId)}
+function dot(p){var u=ult(p),now=Date.now();return '<i class="dot2'+(u>=startOfToday()?" on":now-u<7*DIA?" rec":"")+'"></i>'}
 function kpi(v,l){return '<div class="stat"><b>'+esc(v)+'</b><span>'+l+'</span></div>'}
+
 function viewLogin(){return '<div class="card login"><svg class="flag" viewBox="0 0 30 20"><rect width="10" height="20" fill="#169B62"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#FF883E"/></svg><h2>Administrator area</h2><div class="mut">Sign in with the Google account of the administrator.</div><button class="btn" id="g_in">Sign in with Google</button>'+(authMsg?'<div class="warn" style="margin:14px 0 0;text-align:left">'+esc(authMsg)+'</div>':'')+'</div>'}
-function viewNot(){return '<div class="card login"><h2>Restricted access</h2><div class="mut">The account <b>'+esc(user.email||"")+'</b> is not an administrator.</div><button class="btn" id="g_out">Sign out</button></div>'}
+function viewNot(){return '<div class="card login"><h2>Restricted access</h2><div class="mut">The account <b>'+esc(user.email||"")+'</b> is not an administrator.</div><div class="mut" style="margin-top:12px;text-align:left">To make this account an administrator: Firebase console → Firestore Database → create the collection <b>admins</b> and a document whose ID is the user ID below (no fields needed).</div><div class="kv" style="margin-top:10px"><span>User ID</span><span style="word-break:break-all;user-select:all">'+esc(user.uid)+'</span></div><button class="btn" id="g_out">Sign out</button></div>'}
 
 function viewPainel(){
-  var ps=pessoas(),act=ps.filter(function(p){return p.ativo!==false}),cs=lanc.filter(isC),ac=lanc.filter(function(x){return !isC(x)});
-  var tot=sum(cs),mk=mkey(0),mt=sum(cs.filter(function(x){return (x.data||"").slice(0,7)===mk})),st=settle(balances(lanc)),pend=sum(st);
-  var h='<div class="stats">'+kpi(fmt(mt),"Spent this month")+kpi(fmt(tot),"Total spent")+kpi(cs.length,"Expenses logged")+kpi(fmt(pend),"To settle up")+kpi(act.length,"Active people")+kpi(usuarios.length+" of "+A.vinculos.length,"Emails signed in")+'</div>';
-  var al=[],semEntrar=A.vinculos.filter(function(v){return !usuarios.some(function(u){return (u.email||"").toLowerCase()===v.email})});
-  if(solic.length)al.push(["🔔",solic.length+(solic.length>1?" access requests waiting":" access request waiting"),"acesso"]);
-  if(semEntrar.length)al.push(["📭","Approved but not yet signed in: "+esc(semEntrar.map(function(v){return v.email}).join(", ")),"acesso"]);
-  var sp=act.reduce(function(s,p){return s+(+p.pct||0)},0);
-  if(cfgP.length&&Math.abs(sp-100)>0.05)al.push(["⚖️","The shares add up to "+pctf(sp)+"% (it should be 100%). Adjust under Settings → People in the app.",""]);
-  var orf=cs.filter(function(x){var py=pays(x);return Object.keys(py).some(function(id){return !ps.some(function(p){return p.id===id})})}).length;
-  if(orf)al.push(["👻",orf+"expense(s) paid by a person who no longer exists",""]);
-  var atr=notas.filter(function(n){return !n.feito&&n.data&&n.data<today()}).length;
-  if(atr)al.push(["⏰",atr+"notice(s) past their due date","dados:avisos"]);
-  if(hist.length>=30)al.push(["🗑️","Bin holds "+hist.length+" items","dados:lixeira"]);
-  var sc=cs.filter(function(x){return !x.cat}).length;
-  if(sc)al.push(["🏷️",sc+"expense(s) without a category",""]);
-  var sv=usuarios.filter(function(u){return !u.pid}).length;
-  if(sv)al.push(["🔗",sv+"user(s) not linked to a person","acesso"]);
-  h+='<div class="dh">Needs attention</div>';
-  if(!al.length)h+='<div class="card"><span class="badge">All good</span> <span class="mut">No issues found.</span></div>';
-  else h+='<div class="lst">'+al.map(function(a){return '<div class="al"><span class="e">'+a[0]+'</span><span class="t">'+a[1]+'</span>'+(a[2]?'<button class="sm" data-go="'+a[2]+'">View</button>':'')+'</div>'}).join("")+'</div>';
-  var ms=[],mx=1;for(var i=-5;i<=0;i++){var k=mkey(i),v=sum(cs.filter(function(x){return (x.data||"").slice(0,7)===k}));ms.push({k:k,v:v});if(v>mx)mx=v}
-  h+='<div class="dh">Spending over the last 6 months</div><div class="card"><div class="chart">'+ms.map(function(m,i){var p=m.k.split("-");return '<div'+(i===5?' class="cur"':'')+'><b>'+(m.v?Math.round(m.v/100):"")+'</b><i style="height:'+Math.max(3,Math.round(m.v/mx*80))+'%"></i>'+new Date(+p[0],+p[1]-1,1).toLocaleDateString("en-IE",{month:"short"}).replace(".","")+'</div>'}).join("")+'</div></div>';
-  var by={},cnt={};cs.forEach(function(x){var py=pays(x);for(var k in py){by[k]=(by[k]||0)+py[k];cnt[k]=(cnt[k]||0)+1}});
-  var lc={};lanc.forEach(function(x){var k=x.lanc||"";lc[k]=(lc[k]||0)+1});
-  var ids=ps.map(function(p){return p.id});Object.keys(by).forEach(function(k){if(ids.indexOf(k)<0)ids.push(k)});
-  h+='<div class="dh">By person</div><div class="lst">'+ids.map(function(id){var p=ps.filter(function(x){return x.id===id})[0];return '<div class="rw"><div class="rw-m"><span class="av" style="background:#169B62">'+esc((pn(id)||"?").charAt(0).toUpperCase())+'</span><div class="rw-t"><div class="hd">'+esc(pn(id))+(p&&p.ativo===false?' <span class="tg">archived</span>':'')+'</div><div class="mut">'+(cnt[id]||0)+' expense(s) paid · share '+(p?pctf(p.pct)+'%':'—')+'</div></div><div class="amt">'+fmt(by[id]||0)+'</div></div></div>'}).join("")+'</div>';
-  h+='<div class="dh">Recent activity</div>';
-  if(!logsOk)h+='<div class="card empty">Loading…</div>';
-  else if(!logs.length)h+='<div class="card empty">No activity recorded.</div>';
-  else h+='<div class="lst">'+logs.slice(0,6).map(function(l){return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(LAB[l.acao]||l.acao)+'</div><div class="mut">'+esc(l.nome||"")+(l.detalhe?' · '+esc(l.detalhe):'')+'</div></div><span class="mut">'+dt(l.quando)+'</span></div></div>'}).join("")+'</div><button class="lnk" data-go="log" style="margin:-4px 4px 12px">View all →</button>';
+  if(!perfisOk)return '<div class="card empty">Loading…</div>';
+  var now=Date.now(),hoje=startOfToday(),ls=perfis.slice().sort(function(a,b){return ult(b)-ult(a)});
+  var comp={};perfis.forEach(function(p){if(p.casaId&&p.casaId!==p.casaIndividual)comp[p.casaId]=1});
+  var h='<div class="stats">'+kpi(perfis.length,"Users")+kpi(ativosDesde(hoje).length,"Active today")+kpi(ativosDesde(now-7*DIA).length,"Active in 7 days")+kpi(ativosDesde(now-30*DIA).length,"Active in 30 days")+kpi(perfis.filter(function(p){return (p.criado||0)>=now-7*DIA}).length,"New in 7 days")+kpi(Object.keys(comp).length,"Shared houses")+'</div>';
+  var sem=perfis.filter(function(p){return !p.casaId}).length;
+  if(sem)h+='<div class="dh">Needs attention</div><div class="lst"><div class="al" style="display:flex;gap:12px;align-items:center;padding:11px 14px"><span style="font-size:18px">🏠</span><span style="flex:1">'+sem+(sem>1?" users have":" user has")+' not chosen a house yet</span><button class="sm" data-go="usuarios">View</button></div></div>';
+  h+='<div class="dh">Latest access</div>';
+  if(!ls.length)h+='<div class="card empty">Nobody has signed in yet.</div>';
+  else h+='<div class="lst">'+ls.slice(0,8).map(linha).join("")+'</div><button class="lnk" data-go="usuarios" style="margin:-4px 4px 12px">View all users →</button>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
-
-function viewAcesso(){
-  var h='';
-  if(solic.length)h+='<div class="dh">Access requests</div><div class="lst">'+solic.map(function(r){return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(r.nome||"No name")+'</div><div class="mut">'+esc(r.email||"")+' · '+dt(r.quando)+'</div></div></div><div class="row" style="padding:0 14px 12px"><select data-rp="'+esc(r.id)+'">'+popts("")+'</select><button class="sm go" data-ra="'+esc(r.id)+'">Approve</button><button class="sm" data-rd="'+esc(r.id)+'">Decline</button></div></div>'}).join("")+'</div>';
-  h+='<div class="dh">People in the group</div><div class="lst">'+pessoas().filter(function(p){return p.ativo!==false}).map(function(p){var vs=A.vinculos.filter(function(v){return v.pid===p.id});return '<div class="rw"><div class="rw-m"><span class="av" style="background:#169B62">'+esc(p.nome.charAt(0).toUpperCase())+'</span><div class="rw-t"><div class="hd">'+esc(p.nome)+(p.grupo?' <span class="tg">'+esc(p.grupo)+'</span>':'')+'</div><div class="mut">'+(vs.length?esc(vs.map(function(v){return v.email}).join(", ")):'No email linked')+'</div></div><span class="mut">'+pctf(p.pct)+'%</span></div></div>'}).join("")+'</div>';
-  h+='<div class="dh">Approved emails</div>';
-  if(!A.vinculos.length)h+='<div class="card empty">No approved emails yet.</div>';
-  else h+='<div class="lst">'+A.vinculos.map(function(v,i){var u=usuarios.filter(function(x){return (x.email||"").toLowerCase()===v.email})[0],ll=logsOk?lastLogin(v.email):0;return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(v.email)+'</div><div class="mut">'+(u?'Signed in':'Not signed in yet')+(ll?' · last login '+dt(ll):'')+'</div></div></div><div class="row" style="padding:0 14px 12px"><select data-vp="'+i+'">'+popts(v.pid)+'</select><button class="sm" data-vr="'+i+'">Remove access</button></div></div>'}).join("")+'</div>';
-  h+='<div class="dh">Approve a new email</div><div class="card"><input id="a_em" type="email" placeholder="pessoa@gmail.com"><div class="row" style="margin-top:8px"><select id="a_ps">'+popts("")+'</select><button class="sm go" id="a_add">Approve</button></div><div class="mut" style="margin-top:8px">Only emails on this list can sign in to the app. Each email is linked to one person.</div></div>';
-  h+='<div class="dh">Who has signed in</div>';
-  if(!usuarios.length)h+='<div class="card empty">Nobody yet.</div>';
-  else h+='<div class="lst">'+usuarios.map(function(u){return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(u.nome||u.email||"")+'</div><div class="mut">'+esc(u.email||"")+' · '+esc(pn(u.pid))+' · linked on '+dt(u.atualizado)+'</div></div><button class="sm" data-ud="'+esc(u.id)+'">Unlink</button></div></div>'}).join("")+'</div>';
+function linha(p){return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+dot(p)+esc(p.nome||p.email||"—")+'</div><div class="mut">'+esc(p.email||"")+' · '+esc(tipoCasa(p))+'</div></div><div style="text-align:right"><div class="mut">'+rel(ult(p))+'</div><div class="mut" style="font-size:11.5px">'+dt(ult(p))+'</div></div></div></div>'}
+function viewUsuarios(){
+  if(!perfisOk)return '<div class="card empty">Loading…</div>';
+  var now=Date.now(),qq=q.toLowerCase();
+  var l=perfis.filter(function(p){
+    if(flt==="7"&&now-ult(p)>=7*DIA)return false;
+    if(flt==="30"&&now-ult(p)<30*DIA)return false;
+    return !qq||((p.nome||"")+" "+(p.email||"")).toLowerCase().indexOf(qq)>-1;
+  }).sort(function(a,b){return ult(b)-ult(a)});
+  var h='<input id="u_q" type="search" placeholder="Search name or email" value="'+esc(q)+'"><div class="chips" style="margin:8px 0 12px">'+[["","All ("+perfis.length+")"],["7","Active in 7 days"],["30","Inactive 30+ days"]].map(function(c){return '<button class="chip'+(flt===c[0]?" on":"")+'" data-flt="'+c[0]+'">'+c[1]+'</button>'}).join("")+'</div>';
+  if(!l.length)return h+'<div class="card empty">No users found.</div>';
+  h+='<div class="lst">'+l.map(function(p){return '<div class="rw it"><div class="rw-m"><div class="rw-t"><div class="hd">'+dot(p)+esc(p.nome||p.email||"—")+'</div><div class="mut">'+esc(p.email||"")+'</div></div><div style="text-align:right"><div class="mut">'+rel(ult(p))+'</div></div></div><div class="det"><div class="kv"><span>Last access</span><span>'+dt(ult(p))+'</span></div><div class="kv"><span>Joined</span><span>'+dt(p.criado)+'</span></div><div class="kv"><span>House</span><span>'+esc(tipoCasa(p))+'</span></div></div></div>'}).join("")+'</div>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
-
-function who(x){return esc(payName(x))}
-function viewDados(){
-  var tabs=[["gastos","Expenses",lanc.length],["avisos","Notices",notas.length],["fixas","Recurring",fixas.length],["lixeira","Bin",hist.length],["arquivos","Files",arqs.length]];
-  var h='<div class="seg">'+tabs.map(function(t){return '<button data-ds="'+t[0]+'" class="'+(dsub===t[0]?"on":"")+'">'+t[1]+' <span>'+t[2]+'</span></button>'}).join("")+'</div>';
-  var qq=q.toLowerCase();
-  if(dsub==="gastos"||dsub==="avisos")h+='<input id="d_q" type="search" placeholder="Search" value="'+esc(q)+'" style="margin-bottom:12px">';
-  if(dsub==="gastos"){
-    var l=lanc.filter(function(x){return !qq||((x.local||"")+" "+(x.itens||"")+" "+payName(x)).toLowerCase().indexOf(qq)>-1}).sort(function(a,b){return (b.data||"").localeCompare(a.data||"")||(b.criado||0)-(a.criado||0)});
-    if(!l.length)return h+'<div class="card empty">Nothing found.</div>';
-    var tot=l.length;l=l.slice(0,lim);
-    h+='<div class="lst">'+l.map(function(x){
-      if(!isC(x))return '<div class="rw it"><div class="rw-m"><span class="ci" style="--c:var(--ac)">💸</span><div class="rw-t"><div class="hd">Settlement paid</div><div class="mut">'+esc(gname(gk(norm(x.de))))+' → '+esc(gname(gk(norm(x.para))))+' · '+br(x.data)+'</div></div><div class="amt">'+fmt(x.valor)+'</div></div><div class="det"><button class="sm" data-tr="lancamentos|'+esc(x.id)+'">Move to the Bin</button></div></div>';
-      var c=catOf(x.cat),d=x.div||LEG,g={};for(var id in d){var k=gk(id);g[k]=(g[k]||0)+d[id]}
-      return '<div class="rw it"><div class="rw-m">'+ci(c)+'<div class="rw-t"><div class="hd">'+esc(x.local||c[2])+'</div><div class="mut">'+(Object.keys(pays(x)).length>1?'Paid by':'Paid by')+' <b>'+who(x)+'</b> · '+br(x.data)+'</div></div><div class="amt">'+fmt(x.valor)+'</div></div><div class="det">'+(x.itens?'<div class="nt">'+esc(x.itens)+'</div>':'')+'<div class="kv"><span>Category</span><span>'+c[2]+'</span></div><div class="kv"><span>Logged by</span><span>'+esc(x.lanc?pn(x.lanc):"not recorded")+'</span></div><div class="kv"><span>Created</span><span>'+dt(x.criado)+'</span></div>'+Object.keys(g).map(function(k){return '<div class="kv"><span>Share of '+esc(gname(k))+' ('+pctf(g[k]*100)+'%)</span><span>'+fmt(Math.round(x.valor*g[k]))+'</span></div>'}).join("")+(Object.keys(pays(x)).length>1?Object.keys(pays(x)).map(function(id){return '<div class="kv"><span>Paid: '+esc(pn(id))+'</span><span>'+fmt(pays(x)[id])+'</span></div>'}).join(""):"")+'<div style="margin-top:10px"><button class="sm" data-tr="lancamentos|'+esc(x.id)+'">Move to the Bin</button></div></div></div>'}).join("")+'</div>';
-    if(tot>l.length)h+='<button class="btn" data-more="1" style="margin-top:0">Show more ('+(tot-l.length)+')</button>';
-  }else if(dsub==="avisos"){
-    var n=notas.filter(function(x){return !qq||((x.texto||"")+" "+pn(x.autor)).toLowerCase().indexOf(qq)>-1}).sort(function(a,b){return (b.criado||0)-(a.criado||0)});
-    if(!n.length)return h+'<div class="card empty">Nothing found.</div>';
-    h+='<div class="lst">'+n.slice(0,lim).map(function(x){return '<div class="rw it"><div class="rw-m"><span class="ci" style="--c:'+(x.lista?'#FF883E':'#169B62')+'">'+(x.lista?"🛒":x.fixado?"📌":"📝")+'</span><div class="rw-t"><div class="hd">'+esc(x.texto)+'</div><div class="mut">'+esc(pn(x.autor))+(x.para?' → '+esc(pn(x.para)):'')+(x.data?' · '+br(x.data):'')+(x.feito?' · done':'')+'</div></div></div><div class="det"><div class="nt">'+esc(x.texto)+'</div><div class="kv"><span>Created</span><span>'+dt(x.criado)+'</span></div><div class="kv"><span>Type</span><span>'+(x.lista?"Shopping list":"Notice")+(x.fixado?" · pinned":"")+'</span></div><div style="margin-top:10px"><button class="sm" data-tr="notas|'+esc(x.id)+'">Move to the Bin</button></div></div></div>'}).join("")+'</div>';
-  }else if(dsub==="fixas"){
-    if(!fixas.length)return h+'<div class="card empty">No recurring bills.</div>';
-    h+='<div class="lst">'+fixas.slice().sort(function(a,b){return (+a.dia||0)-(+b.dia||0)}).map(function(f){var c=catOf(f.cat);return '<div class="rw"><div class="rw-m">'+ci(c)+'<div class="rw-t"><div class="hd">'+esc(f.nome)+'</div><div class="mut">Day '+(+f.dia)+' · paid by '+esc(pn(f.pid))+'</div></div><div class="amt">'+fmt(f.valor)+'</div><button class="sm" data-dd="fixas|'+esc(f.id)+'|'+esc(f.nome)+'">Delete</button></div></div>'}).join("")+'</div>';
-  }else if(dsub==="lixeira"){
-    if(!hist.length)return h+'<div class="card empty">The Bin is empty.</div>';
-    h+='<div class="lst">'+hist.slice().sort(function(a,b){return (b.apagadoEm||0)-(a.apagadoEm||0)}).map(function(x){var isN=x.tipo==="nota",c=catOf(x.cat);return '<div class="rw"><div class="rw-m">'+(isN?'<span class="ci" style="--c:var(--ac)">📝</span>':ci(c))+'<div class="rw-t"><div class="hd">'+esc(isN?x.texto:(x.tipo==="acerto"?"Settlement paid":(x.local||c[2])))+'</div><div class="mut">Deleted on '+dt(x.apagadoEm)+(x.apagadoPor?' by '+esc(x.apagadoPor==="admin"?"admin":pn(x.apagadoPor)):'')+'</div></div>'+(isN?'':'<div class="amt">'+fmt(x.valor)+'</div>')+'</div><div class="row" style="padding:0 14px 12px"><button class="sm go" data-rs="'+esc(x.id)+'">Restore</button><button class="sm" data-dd="historico|'+esc(x.id)+'|">Delete permanently</button></div></div>'}).join("")+'</div><button class="sm" id="a_clr" style="margin-bottom:12px">Empty the Bin</button>';
-  }else{
-    if(!arqs.length)return h+'<div class="card empty">No household files. Personal files are private and do not appear here.</div>';
-    h+='<div class="mut intro">Only household files appear here. Personal documents are private.</div><div class="lst">'+arqs.slice().sort(function(a,b){return (b.criado||0)-(a.criado||0)}).map(function(a){return '<div class="rw"><div class="rw-m"><span class="ci" style="--c:var(--ac)">📎</span><div class="rw-t"><div class="hd">'+esc(a.nome)+'</div><div class="mut">'+(((a.tam||0)/1048576).toFixed(2))+' MB · '+esc(a.dono||"")+' · '+dt(a.criado)+'</div></div><button class="sm" data-da="'+esc(a.id)+'">Delete</button></div></div>'}).join("")+'</div>';
-  }
+function viewCasas(){
+  if(!perfisOk)return '<div class="card empty">Loading…</div>';
+  var g={},solo=[];
+  perfis.forEach(function(p){if(!p.casaId)return;if(p.casaId===p.casaIndividual)solo.push(p);else(g[p.casaId]=g[p.casaId]||[]).push(p)});
+  var ks=Object.keys(g).sort(function(a,b){return Math.max.apply(null,g[b].map(ult))-Math.max.apply(null,g[a].map(ult))});
+  var h='<div class="mut intro">Shared houses and the accounts that are in each one now. Only names, emails and last access: the data inside a house stays private.</div>';
+  if(!ks.length)h+='<div class="card empty">No shared houses yet.</div>';
+  ks.forEach(function(k){var m=g[k].slice().sort(function(a,b){return ult(b)-ult(a)});h+='<div class="dh">🏠 House #'+hash4(k)+' · '+m.length+(m.length>1?' members':' member')+'</div><div class="lst">'+m.map(linha).join("")+'</div>'});
+  h+='<div class="dh">Personal houses · '+solo.length+'</div>';
+  h+=solo.length?'<div class="lst">'+solo.slice().sort(function(a,b){return ult(b)-ult(a)}).map(linha).join("")+'</div>':'<div class="card empty">None.</div>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
-
-function viewLog(){
-  if(!logsOk)return '<div class="card empty">Loading…</div>';
-  var ac={},us={};logs.forEach(function(l){ac[l.acao]=1;var n=l.nome||l.email||"";if(n)us[n]=(us[n]||0)+1});
-  var qq=q.toLowerCase(),l=logs.filter(function(x){return (!fa||x.acao===fa)&&(!fu||(x.nome||x.email)===fu)&&(!qq||((x.nome||"")+" "+(x.email||"")+" "+(x.detalhe||"")).toLowerCase().indexOf(qq)>-1)});
-  var h='<div class="card"><input id="l_q" type="search" placeholder="Search person or detail" value="'+esc(q)+'"><div class="row" style="margin-top:8px"><select id="l_a"><option value="">All actions</option>'+Object.keys(ac).map(function(k){return '<option value="'+esc(k)+'"'+(fa===k?" selected":"")+'>'+esc(LAB[k]||k)+'</option>'}).join("")+'</select><select id="l_u"><option value="">All people</option>'+Object.keys(us).sort().map(function(k){return '<option value="'+esc(k)+'"'+(fu===k?" selected":"")+'>'+esc(k)+' ('+us[k]+')</option>'}).join("")+'</select></div><div class="row" style="margin-top:8px"><button class="sm" id="l_r">Reload</button><button class="sm" id="l_x">Export CSV</button></div><div class="mut" style="margin-top:8px">'+l.length+' entries · latest 500</div></div>';
-  h+='<div class="lst">'+l.slice(0,150).map(function(x){return '<div class="rw it"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(LAB[x.acao]||x.acao)+'</div><div class="mut">'+esc(x.nome||"")+(x.detalhe?' · '+esc(x.detalhe):'')+'</div></div><span class="mut">'+dt(x.quando)+'</span></div><div class="det"><div class="kv"><span>Who</span><span>'+esc(x.nome||"—")+'</span></div><div class="kv"><span>Email</span><span>'+esc(x.email||"—")+'</span></div><div class="kv"><span>When</span><span>'+dt(x.quando)+'</span></div>'+(x.detalhe?'<div class="nt" style="margin-top:6px">'+esc(x.detalhe)+'</div>':'')+'</div></div>'}).join("")+'</div>';
-  return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
-}
-
 function viewSistema(){
-  var cnt=[["Expenses and settlements",lanc.length],["Notices",notas.length],["Recurring bills",fixas.length],["Bin",hist.length],["Household files",arqs.length+" ("+(arqs.reduce(function(s,a){return s+(a.tam||0)},0)/1048576).toFixed(1)+" MB)"],["Users",usuarios.length],["Approved emails",A.vinculos.length],["Activity log (loaded)",logsOk?logs.length:"…"]];
-  var h='<div class="dh">Stored data</div><div class="card">'+cnt.map(function(c){return '<div class="kv"><span>'+c[0]+'</span><b>'+c[1]+'</b></div>'}).join("")+'</div>';
-  h+='<div class="dh">Backup</div><div class="card"><div class="mut" style="margin-bottom:10px">Download a copy of everything (expenses, bin, notices, settings, users and activity log). Uploaded files are not included.</div><div class="row"><button class="sm go" id="a_exp">Full backup (JSON)</button><button class="sm" id="a_csv">Expenses (CSV)</button></div><label>Restore a backup</label><input type="file" id="a_imp" accept=".json,application/json"><div class="mut" style="margin-top:6px">Records with the same ID are overwritten.</div></div>';
-  h+='<div class="dh">Maintenance</div><div class="lst"><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Empty the Bin</div><div class="mut">Permanently deletes '+hist.length+' item(s)</div></div><button class="sm" id="a_clr"'+(hist.length?'':' disabled')+'>Empty</button></div></div><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Clear old activity log</div><div class="mut">Removes entries older than 90 days</div></div><button class="sm" id="a_prune">Clear</button></div></div><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Clear cache on this device</div><div class="mut">Forces the app to download the latest version</div></div><button class="sm" id="a_cache">Clear</button></div></div></div>';
-  h+='<div class="dh">About</div><div class="card"><div class="kv"><span>Firebase project</span><span>'+esc(FIREBASE_CONFIG.projectId||"—")+'</span></div><div class="kv"><span>Address</span><span>'+esc(location.host)+'</span></div><div class="kv"><span>Administrator</span><span>'+esc(user.email||"")+'</span></div></div><button class="sm" id="g_out" style="margin-bottom:12px">Sign out</button>';
+  var h='<div class="dh">About</div><div class="card"><div class="kv"><span>Version</span><span>v'+esc(typeof APP_VERSION==="undefined"?"?":APP_VERSION)+'</span></div><div class="kv"><span>Firebase project</span><span>'+esc(FIREBASE_CONFIG.projectId||"—")+'</span></div><div class="kv"><span>Address</span><span>'+esc(location.host)+'</span></div><div class="kv"><span>Administrator</span><span>'+esc(user.email||"")+'</span></div></div>';
+  h+='<div class="dh">Privacy</div><div class="card"><div class="mut">Each house is private to its members. This area only shows accounts, houses, who is in each one and last access. It cannot see expenses, notices, files or people of any house.</div></div>';
+  h+='<div class="dh">Maintenance</div><div class="lst"><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Clear cache on this device</div><div class="mut">Forces the app to download the latest version</div></div><button class="sm" id="a_cache">Clear</button></div></div></div>';
+  h+='<div class="dh">Move old data into a house</div><div class="card"><div class="mut">One-time tool for the data kept before houses existed. It copies expenses, bin, notices, recurring bills and settings into <b>your current house</b>. Uploaded files are not copied.</div><label>Old group code</label><input id="mg_g" placeholder="old group code" autocomplete="off"><button class="btn" id="mg_go"'+(migBusy?' disabled':'')+'>Copy old data into my house</button>'+(mig?'<div class="mut" style="margin-top:10px">'+esc(mig)+'</div>':'')+'</div>';
+  h+='<button class="sm" id="g_out" style="margin:4px 0 12px">Sign out</button>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
+}
+function migrar(){
+  var g=$("mg_g").value.trim().replace(/[\/\s]/g,"");if(!g){msg="Enter the old group code.";render();return}
+  var me=perfis.filter(function(p){return p.id===user.uid})[0];
+  if(!me||!me.casaId){msg="Open the app first and create or join your house.";render();return}
+  if(!confirm("Copy the old data into your current house? Records with the same ID are overwritten."))return;
+  var src=f.collection("grupos").doc(g),dst=f.collection("casas").doc(me.casaId),cols=["lancamentos","historico","notas","fixas"],ops=[],nArq=0;
+  msg="";migBusy=true;mig="Copying…";render();
+  Promise.all(cols.map(function(c){return src.collection(c).get()})).then(function(rs){
+    rs.forEach(function(sn,i){sn.docs.forEach(function(d){ops.push([dst.collection(cols[i]).doc(d.id),d.data()])})});
+    var i=0;return new Promise(function(ok,err){(function next(){if(i>=ops.length){ok();return}var b=f.batch();ops.slice(i,i+400).forEach(function(o){b.set(o[0],o[1])});i+=400;b.commit().then(next).catch(err)})()});
+  }).then(function(){return src.collection("config").doc("main").get()}).then(function(s){if(s.exists)return dst.collection("config").doc("main").set(s.data())})
+  .then(function(){return src.collection("arquivos").get()}).then(function(sn){nArq=sn.size;return src.collection("admin").doc("acesso").get()})
+  .then(function(s){var v=((s.exists&&s.data().vinculos)||[]).filter(function(x){return x.email===(user.email||"").toLowerCase()})[0];if(v&&v.pid)return dst.collection("membros").doc(user.uid).set({pid:v.pid},{merge:true})})
+  .then(function(){migBusy=false;mig="Done: "+ops.length+" records copied."+(nArq?" "+nArq+" uploaded file(s) were not copied: upload them again inside the house.":"")+" Open the app and check it before deleting the old data.";render()})
+  .catch(function(e){migBusy=false;mig="";msg="Error: "+(e&&e.message);render()});
 }
 
 function bind(v){
@@ -255,45 +138,25 @@ function bind(v){
   var g=$("g_in");if(g)g.onclick=function(){authMsg="";var pr=new firebase.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:"select_account"});auth.signInWithPopup(pr).catch(function(e){authMsg=authErr(e);render()})};
   var o=$("g_out");if(o)o.onclick=function(){auth.signOut().then(function(){location.reload()})};
   on(".it",function(e){e.onclick=function(ev){if(ev.target.closest("button,a,input,select,textarea,.det"))return;e.classList.toggle("open")}});
-  on("[data-go]",function(b){b.onclick=function(){var t=b.getAttribute("data-go").split(":");tab=t[0];if(t[1])dsub=t[1];msg="";render();window.scrollTo(0,0)}});
-  on("[data-ra]",function(b){b.onclick=function(){var id=b.getAttribute("data-ra"),r=solic.filter(function(x){return x.id===id})[0],sel=v.querySelector('[data-rp="'+id+'"]');if(!r)return;addVinc(r.email,sel.value,"approved "+r.email+" → "+pn(sel.value)).then(function(){return root.collection("solicitacoes").doc(id).delete()})}});
-  on("[data-rd]",function(b){b.onclick=function(){root.collection("solicitacoes").doc(b.getAttribute("data-rd")).delete()}});
-  on("[data-vp]",function(s){s.onchange=function(){var i=+s.getAttribute("data-vp"),v2=A.vinculos.slice();v2[i]=Object.assign({},v2[i],{pid:s.value});saveAcesso(v2,"changed "+v2[i].email+" → "+pn(s.value))}});
-  on("[data-vr]",function(b){b.onclick=function(){var i=+b.getAttribute("data-vr"),e=A.vinculos[i].email;if(!confirm("Remove access for "+e+"?"))return;saveAcesso(A.vinculos.filter(function(x,k){return k!==i}),"removed "+e)}});
-  var ad=$("a_add");if(ad)ad.onclick=function(){addVinc($("a_em").value,$("a_ps").value)};
-  on("[data-ud]",function(b){b.onclick=function(){if(confirm("Unlink? Next time, the person will choose their name again."))root.collection("usuarios").doc(b.getAttribute("data-ud")).delete()}});
-  on("[data-ds]",function(b){b.onclick=function(){dsub=b.getAttribute("data-ds");q="";lim=80;msg="";render()}});
-  var dq=$("d_q");if(dq)dq.oninput=function(){q=dq.value;var p=dq.selectionStart;render();var n=$("d_q");n.focus();n.setSelectionRange(p,p)};
-  on("[data-more]",function(b){b.onclick=function(){lim+=80;render()}});
-  on("[data-tr]",function(b){b.onclick=function(){var p=b.getAttribute("data-tr").split("|");trashItem(p[0],p[1])}});
-  on("[data-dd]",function(b){b.onclick=function(){var p=b.getAttribute("data-dd").split("|");delDoc(p[0],p[1],p[2])}});
-  on("[data-rs]",function(b){b.onclick=function(){restoreItem(b.getAttribute("data-rs"))}});
-  on("[data-da]",function(b){b.onclick=function(){delArq(b.getAttribute("data-da"))}});
-  var cl=$("a_clr");if(cl)cl.onclick=function(){if(!hist.length||!confirm("Permanently delete "+hist.length+" items from the Bin? This cannot be undone."))return;var n=hist.length;batchDel(hist.map(function(h){return root.collection("historico").doc(h.id)}),function(){logAdm("admin_lixeira",n+" items");toast("Bin emptied")})};
-  var pr=$("a_prune");if(pr)pr.onclick=function(){pruneLogs(90)};
+  on("[data-go]",function(b){b.onclick=function(){tab=b.getAttribute("data-go");msg="";render();window.scrollTo(0,0)}});
+  on("[data-flt]",function(b){b.onclick=function(){flt=b.getAttribute("data-flt");render()}});
+  var uq=$("u_q");if(uq)uq.oninput=function(){q=uq.value;var p=uq.selectionStart;render();var n=$("u_q");n.focus();n.setSelectionRange(p,p)};
   var cc=$("a_cache");if(cc)cc.onclick=function(){var p=[];if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}));if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}));Promise.all(p).then(function(){toast("Cache cleared");setTimeout(function(){location.reload()},700)})};
-  var lq=$("l_q");if(lq)lq.onchange=function(){q=lq.value;render()};
-  var la=$("l_a");if(la)la.onchange=function(){fa=la.value;render()};
-  var lu=$("l_u");if(lu)lu.onchange=function(){fu=lu.value;render()};
-  var lr=$("l_r");if(lr)lr.onclick=function(){logsOk=false;render();loadLogs()};
-  var lx=$("l_x");if(lx)lx.onclick=function(){var rows=[["when","name","email","action","detail"]];logs.forEach(function(x){rows.push([new Date(x.quando).toISOString(),x.nome,x.email,x.acao,x.detalhe])});dl("activity-my-ireland.csv",csv(rows),"text/csv")};
-  var ae=$("a_exp");if(ae)ae.onclick=function(){fetchAll().then(function(o){dl("backup-my-ireland-"+new Date().toISOString().slice(0,10)+".json",JSON.stringify(o,null,1))}).catch(function(e){msg="Error: "+(e&&e.message);render()})};
-  var ac=$("a_csv");if(ac)ac.onclick=function(){var rows=[["date","place","amount","category","paid_by","items","logged_by"]];lanc.filter(isC).sort(function(a,b){return (a.data||"").localeCompare(b.data||"")}).forEach(function(x){rows.push([x.data,x.local||"",(x.valor/100).toFixed(2),x.cat||"",payName(x),x.itens||"",pn(x.lanc)])});dl("expenses-my-ireland.csv",csv(rows),"text/csv")};
-  var ai=$("a_imp");if(ai)ai.onchange=function(){if(ai.files[0])importar(ai.files[0])};
+  var mg=$("mg_go");if(mg)mg.onclick=migrar;
 }
-var ICON={painel:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',acesso:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3-5.5 6.5-5.5s6 2 6.5 5.5M17 11.5a3 3 0 1 0 0-6M18.5 14.8c1.8.6 3 2.2 3.3 4.7"/></svg>',dados:'<svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>',log:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',sistema:'<svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>'};
+var ICON={painel:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',usuarios:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3-5.5 6.5-5.5s6 2 6.5 5.5M17 11.5a3 3 0 1 0 0-6M18.5 14.8c1.8.6 3 2.2 3.3 4.7"/></svg>',casas:'<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',sistema:'<svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>'};
 function render(){
-  var v=$("view"),gate=!auth||needAuth||!user||notAdmin;
+  var v=$("view"),gate=!auth||needAuth||!user||notAdmin||!adminOk;
   $("nav").style.display=gate?"none":"";
   if(!auth){v.innerHTML='<div class="warn">Firebase is not configured (firebase-config.js).</div>';return}
   if(needAuth){v.innerHTML=viewLogin();bind(v);return}
   if(!user){v.innerHTML='<div class="card empty">Loading…</div>';return}
   if(notAdmin){v.innerHTML=viewNot();bind(v);return}
-  var badge={acesso:solic.length};
-  $("nav").innerHTML=[["painel","Dashboard"],["acesso","Access"],["dados","Data"],["log","Activity"],["sistema","System"]].map(function(x){return '<button data-t="'+x[0]+'" class="'+(tab===x[0]?"on":"")+'"><span>'+ICON[x[0]]+'</span>'+x[1]+(badge[x[0]]?'<i class="bdg">'+badge[x[0]]+'</i>':'')+'</button>'}).join("");
-  Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){tab=b.getAttribute("data-t");msg="";q="";render();window.scrollTo(0,0)}});
-  var T={painel:"Dashboard",acesso:"Access",dados:"Data",log:"Activity",sistema:"System"};
-  v.innerHTML='<div class="pt"><h2>'+T[tab]+'</h2></div>'+(tab==="painel"?viewPainel():tab==="acesso"?viewAcesso():tab==="dados"?viewDados():tab==="log"?viewLog():viewSistema());
+  if(!adminOk){v.innerHTML='<div class="card empty">Loading…</div>';return}
+  $("nav").innerHTML=[["painel","Dashboard"],["usuarios","Users"],["casas","Houses"],["sistema","System"]].map(function(x){return '<button data-t="'+x[0]+'" class="'+(tab===x[0]?"on":"")+'"><span>'+ICON[x[0]]+'</span>'+x[1]+'</button>'}).join("");
+  Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){tab=b.getAttribute("data-t");msg="";render();window.scrollTo(0,0)}});
+  var T={painel:"Dashboard",usuarios:"Users",casas:"Houses",sistema:"System"};
+  v.innerHTML='<div class="pt"><h2>'+T[tab]+'</h2></div>'+(tab==="painel"?viewPainel():tab==="usuarios"?viewUsuarios():tab==="casas"?viewCasas():viewSistema());
   bind(v);
 }
 render();
