@@ -713,7 +713,7 @@ function savePerfil(){
 }
 function pubOf(uid){if(user&&uid===user.uid)return pubSelf||{foto:""};return pubC[uid]}
 function loadPub(uid){if(!uid||pubC[uid]!==undefined||(user&&uid===user.uid))return;pubC[uid]={foto:""};db.f.collection("publicos").doc(uid).get().then(function(s){if(s.exists){pubC[uid]={foto:s.data().foto||""};if(chatOpen)chatPaint();if(tab==="casa")rq()}}).catch(function(){})}
-function avC(uid,nome){var p=pubOf(uid),f=p&&p.foto,hue=0,i;for(i=0;i<String(uid).length;i++)hue=(hue*31+String(uid).charCodeAt(i))%360;return '<span class="avc" style="background:hsl('+hue+',45%,52%)">'+(f?'<img src="'+esc(f)+'" alt="">':esc(String(nome||"?").trim().charAt(0).toUpperCase()))+'</span>'}
+function avC(uid,nome){var p=pubOf(uid),f=p&&p.foto,hue=0,i;for(i=0;i<String(uid).length;i++)hue=(hue*31+String(uid).charCodeAt(i))%360;return '<span class="avc" style="background:hsl('+hue+',45%,52%)">'+(f&&String(f).indexOf("data:image/jpeg;base64,")===0?'<img src="'+esc(f)+'" alt="">':esc(String(nome||"?").trim().charAt(0).toUpperCase()))+'</span>'}
 function chatMsgs(){return chatTab==="casa"?chatCasa:chatGeral}
 function chatHtml(){
   var l=chatMsgs();if(!l.length)return '<div class="card empty">No messages yet. Say hi 👋</div>';
