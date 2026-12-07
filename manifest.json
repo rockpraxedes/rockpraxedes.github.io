@@ -1,14 +1,14 @@
 {
   "name": "My Ireland",
   "short_name": "My Ireland",
-  "description": "My Ireland: compras, contas e avisos da casa",
+  "description": "My Ireland: shared expenses, bill splitting and household notices",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#f5f7f4",
   "theme_color": "#169B62",
-  "lang": "pt-BR",
+  "lang": "en-IE",
   "icons": [
     {
       "src": "icons/icon-192.png",
