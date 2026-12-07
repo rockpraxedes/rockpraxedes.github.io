@@ -27,8 +27,52 @@ service cloud.firestore {
       allow read: if verificado() && (request.auth.uid == uid || adm());
       allow create, update: if verificado() && request.auth.uid == uid
         && request.resource.data.email == request.auth.token.email
-        && request.resource.data.keys().hasOnly(['email', 'nome', 'criado', 'ultimoAcesso', 'casaId', 'casaIndividual']);
-      allow delete: if false;
+        && request.resource.data.keys().hasOnly(['email', 'nome', 'criado', 'ultimoAcesso', 'casaId', 'casaIndividual',
+                                                 'nomeCompleto', 'telefone', 'genero', 'obs'])
+        && (!('obs' in request.resource.data) || request.resource.data.obs.size() <= 500)
+        && (!('telefone' in request.resource.data) || request.resource.data.telefone.size() <= 30)
+        && (!('nomeCompleto' in request.resource.data) || request.resource.data.nomeCompleto.size() <= 80);
+      allow delete: if verificado() && request.auth.uid == uid;
+    }
+
+    // Nome e foto que aparecem no chat. Qualquer conta logada pode ler; cada um grava só o seu.
+    // A foto só pode ser uma imagem pequena embutida (data:image/jpeg), nunca um link externo.
+    match /publicos/{uid} {
+      allow read: if verificado();
+      allow create, update: if verificado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nome', 'foto', 'atualizado'])
+        && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
+        && request.resource.data.foto is string
+        && (request.resource.data.foto == ''
+            || (request.resource.data.foto.size() < 40000 && request.resource.data.foto.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+')));
+      allow delete: if verificado() && request.auth.uid == uid;
+    }
+
+    // Chat geral (todos os usuários). Cada um apaga só as suas; o admin apaga qualquer uma.
+    match /chatGeral/{id} {
+      allow read: if verificado();
+      allow create: if verificado()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'nome', 'texto', 'quando', 'expira'])
+        && request.resource.data.texto is string && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 500
+        && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
+        && request.resource.data.quando is number
+        && request.resource.data.quando > request.time.toMillis() - 21600000
+        && request.resource.data.quando < request.time.toMillis() + 21600000;
+      allow update: if false;
+      allow delete: if verificado() && (resource.data.uid == request.auth.uid || adm());
+    }
+
+    // Mensagens para o administrador. O autor lê as próprias (e a resposta); o admin lê, responde e apaga.
+    match /mensagens/{id} {
+      allow read: if verificado() && (resource.data.uid == request.auth.uid || adm());
+      allow create: if verificado()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'nome', 'telefone', 'casaId', 'membros', 'texto', 'quando', 'versao', 'ua', 'lida'])
+        && request.resource.data.texto is string && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 2000;
+      allow update: if adm();
+      allow delete: if verificado() && (resource.data.uid == request.auth.uid || adm());
     }
 
     // Casa: o ID é o código (10 caracteres sorteados). Não dá para listar casas.
@@ -36,7 +80,7 @@ service cloud.firestore {
       allow create: if verificado()
         && c.matches('[A-HJ-NP-Z2-9]{10}')
         && request.resource.data.criadaPor == request.auth.uid
-        && request.resource.data.keys().hasOnly(['criadaPor', 'criada']);
+        && request.resource.data.keys().hasOnly(['criadaPor', 'criada', 'individual']);
       allow read: if membro(c);
       allow update, delete: if false;
 
@@ -60,9 +104,41 @@ service cloud.firestore {
       match /config/{id}      { allow read, write: if membro(c); }
       match /fixas/{id}       { allow read, write: if membro(c); }
 
+      // Histórico da casa: quem fez o quê e quando. Cria (com o próprio uid) e lê; nunca se edita.
+      // Só se apaga numa casa pessoal (individual), na exclusão da conta.
       match /logs/{id} {
-        allow create, read: if membro(c);
-        allow update, delete: if false;
+        allow create: if membro(c) && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['quando', 'uid', 'email', 'pid', 'nome', 'acao', 'detalhe'])
+          && request.resource.data.acao is string && request.resource.data.acao.size() <= 60
+          && request.resource.data.detalhe is string && request.resource.data.detalhe.size() <= 1000
+          && request.resource.data.nome is string && request.resource.data.nome.size() <= 80;
+        allow read: if membro(c);
+        allow update: if false;
+        allow delete: if membro(c) && get(/databases/$(database)/documents/casas/$(c)).data.individual == true;
+      }
+
+      // Propostas de mudança da divisão: precisam da aprovação de todos os membros (conferido no app).
+      match /propostas/{id} {
+        allow read: if membro(c);
+        allow update: if membro(c)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aprovacoes', 'status', 'fim', 'recusadaPor', 'recusadaNome']);
+        allow create: if membro(c) && request.resource.data.por == request.auth.uid;
+        allow delete: if membro(c) && get(/databases/$(database)/documents/casas/$(c)).data.individual == true;
+      }
+
+      // Chat da casa.
+      match /chat/{id} {
+        allow read: if membro(c);
+        allow create: if membro(c)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'nome', 'texto', 'quando', 'expira'])
+          && request.resource.data.texto is string && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 500
+          && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
+          && request.resource.data.quando is number
+          && request.resource.data.quando > request.time.toMillis() - 21600000
+          && request.resource.data.quando < request.time.toMillis() + 21600000;
+        allow update: if false;
+        allow delete: if membro(c) && resource.data.uid == request.auth.uid;
       }
 
       // Arquivos: "casa" = todos os membros veem; "priv" = só quem está na lista "ver" (dono + compartilhados).

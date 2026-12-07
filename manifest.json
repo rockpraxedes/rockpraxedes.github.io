@@ -2,6 +2,8 @@
   "name": "My Ireland",
   "short_name": "My Ireland",
   "description": "My Ireland: shared expenses, bill splitting and household notices",
+  "id": "./",
+  "categories": ["finance", "lifestyle"],
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
