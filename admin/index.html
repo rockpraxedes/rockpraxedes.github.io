@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en-IE">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -42,24 +42,26 @@
 (function(){
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function dt(ms){return ms?new Date(ms).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"—"}
+function dt(ms){return ms?new Date(ms).toLocaleString("en-IE",{dateStyle:"short",timeStyle:"short"}):"—"}
 function pad(n){return String(n).padStart(2,"0")}
 function today(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
 function br(d){return d?d.split("-").reverse().join("/"):""}
 var tab="painel",dsub="gastos",user=null,needAuth=false,notAdmin=false,msg="",authMsg="",q="",fa="",fu="",lim=80,cur="€",toastT;
 var A={emails:[],vinculos:[]},cfgP=[],usuarios=[],solic=[],lanc=[],hist=[],notas=[],fixas=[],arqs=[],logs=[],logsOk=false,started=false,auth=null,root=null;
 var LEG={p0:1/3,p1:1/3,p2:1/3};
-var CATS=[["alim","🛒","Alimentação","#169B62"],["aluguel","🏠","Aluguel","#FF883E"],["contas","💡","Contas","#3B82C4"],["transp","🚌","Transporte","#8B6FD0"],["saude","💊","Saúde","#E05A6D"],["lazer","🎉","Lazer","#E5A93B"],["assin","📺","Assinaturas","#5B8E7D"],["casa","🧰","Casa","#B08A6A"],["outros","📦","Outros","#9A9A8A"]];
-var LAB={compra_nova:"🧾 Novo gasto",compra_editada:"✏️ Gasto editado",apagou_compra:"🗑️ Apagou gasto",desfez_acerto:"↩️ Desfez acerto",acerto_pago:"💸 Acerto pago",restaurou:"♻️ Restaurou",nota_nova:"📝 Novo aviso",nota_feita:"✅ Aviso feito",nota_reaberta:"⬜ Aviso reaberto",apagou_nota:"🗑️ Apagou aviso",config:"⚙️ Configuração",vinculo:"🔗 Vínculo",login:"🔐 Login",admin_acesso:"🛠️ Admin: acesso",admin_lixeira:"🛠️ Admin: lixeira",admin_import:"🛠️ Admin: importou backup",admin_dados:"🛠️ Admin: dados",fixa_criada:"🔁 Conta fixa criada",fixa_removida:"🗑️ Conta fixa removida",arquivo_enviado:"📁 Arquivo enviado",arquivo_compartilhado:"🤝 Arquivo compartilhado",arquivo_apagado:"🗑️ Arquivo apagado",aviso_fixado:"📌 Fixou aviso",aviso_desafixado:"📍 Desafixou aviso",desfez_lancamento:"↩️ Desfez lançamento"};
+var CATS=[["alim","🛒","Groceries","#169B62"],["aluguel","🏠","Rent","#FF883E"],["contas","💡","Bills","#3B82C4"],["transp","🚌","Transport","#8B6FD0"],["saude","💊","Health","#E05A6D"],["lazer","🎉","Leisure","#E5A93B"],["assin","📺","Subscriptions","#5B8E7D"],["casa","🧰","Household","#B08A6A"],["outros","📦","Other","#9A9A8A"]];
+var LAB={compra_nova:"🧾 New expense",compra_editada:"✏️ Expense edited",apagou_compra:"🗑️ Deleted expense",desfez_acerto:"↩️ Undid settlement",acerto_pago:"💸 Settlement paid",restaurou:"♻️ Restored",nota_nova:"📝 New notice",nota_feita:"✅ Notice done",nota_reaberta:"⬜ Notice reopened",apagou_nota:"🗑️ Deleted notice",config:"⚙️ Settings",vinculo:"🔗 Link",login:"🔐 Login",admin_acesso:"🛠️ Admin: access",admin_lixeira:"🛠️ Admin: bin",admin_import:"🛠️ Admin: imported backup",admin_dados:"🛠️ Admin: data",fixa_criada:"🔁 Recurring bill created",fixa_removida:"🗑️ Recurring bill removed",arquivo_enviado:"📁 File uploaded",arquivo_compartilhado:"🤝 File shared",arquivo_apagado:"🗑️ File deleted",aviso_fixado:"📌 Pinned notice",aviso_desafixado:"📍 Unpinned notice",desfez_lancamento:"↩️ Undid entry"};
 function catOf(k){for(var i=0;i<CATS.length;i++)if(CATS[i][0]===k)return CATS[i];return CATS[8]}
 function ci(c){return '<span class="ci" style="--c:'+c[3]+'">'+c[1]+'</span>'}
-function pessoas(){return cfgP.length?cfgP:[{id:"p0",nome:"Glauber",pct:33.33,grupo:""},{id:"p1",nome:"Sergio",pct:33.33,grupo:"Casal"},{id:"p2",nome:"Carla",pct:33.34,grupo:"Casal"}]}
-function pn(id){var p=pessoas().filter(function(x){return x.id===id})[0];return p?p.nome:(id?"(removida)":"—")}
+function pessoas(){return cfgP.length?cfgP:[{id:"p0",nome:"Glauber",pct:33.33,grupo:""},{id:"p1",nome:"Sergio",pct:33.33,grupo:"Couple"},{id:"p2",nome:"Carla",pct:33.34,grupo:"Couple"}]}
+function pn(id){var p=pessoas().filter(function(x){return x.id===id})[0];return p?p.nome:(id?"(removed)":"—")}
 function popts(sel){return pessoas().filter(function(p){return p.ativo!==false}).map(function(p){return '<option value="'+esc(p.id)+'"'+(p.id===sel?" selected":"")+'>'+esc(p.nome)+'</option>'}).join("")}
-function fmt(c){return cur+" "+((c||0)/100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}
-function pctf(n){return (+n).toLocaleString("pt-BR",{maximumFractionDigits:2})}
+function fmt(c){return cur+" "+((c||0)/100).toLocaleString("en-IE",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function pctf(n){return (+n).toLocaleString("en-IE",{maximumFractionDigits:2})}
 function norm(id){return typeof id==="number"?"p"+id:id}
 function payerId(x){return norm(x.pid!=null?x.pid:x.pagador)}
+function pays(x){if(x.pagos){var o={},n=0;for(var k in x.pagos){if(x.pagos[k]>0){o[norm(k)]=x.pagos[k];n++}}if(n)return o}var o2={};o2[payerId(x)]=x.valor;return o2}
+function payName(x){var p=pays(x),g={};for(var id in p){var k=gk(id);g[k]=(g[k]||0)+p[id]}return Object.keys(g).sort(function(a,b){return g[b]-g[a]}).map(gname).join(" + ")}
 function isC(x){return x.tipo!=="acerto"}
 function sum(a){return a.reduce(function(s,x){return s+(x.valor||0)},0)}
 function mkey(off){var d=new Date(),n=new Date(d.getFullYear(),d.getMonth()+off,1);return n.getFullYear()+"-"+pad(n.getMonth()+1)}
@@ -69,23 +71,23 @@ function rr(){if(!typing())render()}
 function mp(d){return Object.assign({id:d.id},d.data())}
 function logAdm(a,d){try{root.collection("logs").add({quando:Date.now(),uid:user.uid,email:user.email||"",pid:"",nome:"Admin",acao:a,detalhe:d||""}).catch(function(){})}catch(e){}}
 function dl(name,text,type){var b=new Blob([text],{type:type||"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(a.href)},500)}
-function csv(rows){return "\ufeff"+rows.map(function(r){return r.map(function(c){return '"'+String(c==null?"":c).replace(/"/g,'""')+'"'}).join(";")}).join("\r\n")}
+function csv(rows){return "\ufeff"+rows.map(function(r){return r.map(function(c){return '"'+String(c==null?"":c).replace(/"/g,'""')+'"'}).join(",")}).join("\r\n")}
 function authErr(e){var c=e&&e.code||"";
-  if(c==="auth/unauthorized-domain")return "Domínio não autorizado (Firebase → Authentication → Settings → Authorized domains).";
-  if(c==="auth/operation-not-allowed")return "Login Google desativado (Firebase → Authentication → Sign-in method).";
-  if(c==="auth/popup-blocked")return "O navegador bloqueou a janela de login. Permita pop-ups e tente de novo.";
-  if(c==="auth/popup-closed-by-user"||c==="auth/cancelled-popup-request")return "Login cancelado.";
-  return "Não foi possível entrar ("+(c||(e&&e.message)||"erro")+").";
+  if(c==="auth/unauthorized-domain")return "Domain not authorised (Firebase → Authentication → Settings → Authorized domains).";
+  if(c==="auth/operation-not-allowed")return "Google sign-in is disabled (Firebase → Authentication → Sign-in method).";
+  if(c==="auth/popup-blocked")return "The browser blocked the sign-in window. Allow pop-ups and try again.";
+  if(c==="auth/popup-closed-by-user"||c==="auth/cancelled-popup-request")return "Sign-in cancelled.";
+  return "Could not sign in ("+(c||(e&&e.message)||"error")+").";
 }
 try{firebase.initializeApp(FIREBASE_CONFIG);auth=firebase.auth();root=firebase.firestore().collection("grupos").doc(GRUPO)}catch(e){auth=null}
 
 function gk(id){var p=pessoas().filter(function(x){return x.id===id})[0],g=p&&(p.grupo||"").trim().toLowerCase();return g?"g:"+g:"p:"+id}
-function gname(k){var m=pessoas().filter(function(p){return gk(p.id)===k}).map(function(p){return p.nome});return m.length?m.join(" e "):"(removida)"}
+function gname(k){var m=pessoas().filter(function(p){return gk(p.id)===k}).map(function(p){return p.nome});return m.length?m.join(" and "):"(removed)"}
 function balances(list){
   var n={};function add(k,v){n[k]=(n[k]||0)+v}
   list.forEach(function(x){
     if(x.tipo==="acerto"){add(gk(norm(x.de)),x.valor);add(gk(norm(x.para)),-x.valor)}
-    else{var d=x.div||LEG;for(var id in d)add(gk(id),-x.valor*d[id]);add(gk(payerId(x)),x.valor)}
+    else{var d=x.div||LEG;for(var id in d)add(gk(id),-x.valor*d[id]);var py=pays(x);for(var q2 in py)add(gk(q2),py[q2])}
   });
   for(var k in n)n[k]=Math.round(n[k]);return n;
 }
@@ -111,140 +113,140 @@ function start(){
   root.collection("arquivos").where("escopo","==","casa").onSnapshot(function(s){arqs=s.docs.map(mp);rr()},function(){});
   loadLogs();
 }
-function loadLogs(){root.collection("logs").orderBy("quando","desc").limit(500).get().then(function(s){logs=s.docs.map(mp);logsOk=true;render()}).catch(function(e){if(e&&e.code==="permission-denied"){notAdmin=true}else{msg="Erro ao carregar o histórico: "+(e&&e.message)}logsOk=true;render()})}
-function saveAcesso(v,txt){return root.collection("admin").doc("acesso").set({emails:v.map(function(x){return x.email}),vinculos:v,atualizado:Date.now(),por:user.email||""}).then(function(){logAdm("admin_acesso",txt);toast("Salvo ✅")}).catch(function(e){msg="Erro: "+(e&&e.message);render()})}
-function addVinc(email,pid,txt){email=String(email||"").trim().toLowerCase();if(email.indexOf("@")<1){msg="Informe um e-mail válido.";render();return Promise.resolve()}
-  var v=A.vinculos.filter(function(x){return x.email!==email});v.push({email:email,pid:pid});return saveAcesso(v,txt||("liberou "+email+" → "+pn(pid)))}
+function loadLogs(){root.collection("logs").orderBy("quando","desc").limit(500).get().then(function(s){logs=s.docs.map(mp);logsOk=true;render()}).catch(function(e){if(e&&e.code==="permission-denied"){notAdmin=true}else{msg="Error loading the activity log: "+(e&&e.message)}logsOk=true;render()})}
+function saveAcesso(v,txt){return root.collection("admin").doc("acesso").set({emails:v.map(function(x){return x.email}),vinculos:v,atualizado:Date.now(),por:user.email||""}).then(function(){logAdm("admin_acesso",txt);toast("Salvo ✅")}).catch(function(e){msg="Error: "+(e&&e.message);render()})}
+function addVinc(email,pid,txt){email=String(email||"").trim().toLowerCase();if(email.indexOf("@")<1){msg="Enter a valid email address.";render();return Promise.resolve()}
+  var v=A.vinculos.filter(function(x){return x.email!==email});v.push({email:email,pid:pid});return saveAcesso(v,txt||("approved "+email+" → "+pn(pid)))}
 function lastLogin(email){var m=0;logs.forEach(function(l){if(l.acao==="login"&&(l.email||"").toLowerCase()===email&&l.quando>m)m=l.quando});return m}
 function trashItem(col,id){
-  var arr=col==="notas"?notas:lanc,x=arr.filter(function(i){return i.id===id})[0];if(!x||!confirm("Mover para a Lixeira?"))return;
+  var arr=col==="notas"?notas:lanc,x=arr.filter(function(i){return i.id===id})[0];if(!x||!confirm("Move to the Bin?"))return;
   var rec=Object.assign({},x);delete rec.id;rec.apagadoEm=Date.now();rec.apagadoPor="admin";
-  root.collection("historico").add(rec).then(function(){return root.collection(col).doc(id).delete()}).then(function(){logAdm("admin_dados","moveu para a lixeira: "+(x.local||x.texto||x.tipo));toast("Movido para a Lixeira")}).catch(function(e){msg="Erro: "+(e&&e.message);render()});
+  root.collection("historico").add(rec).then(function(){return root.collection(col).doc(id).delete()}).then(function(){logAdm("admin_dados","moved to the bin: "+(x.local||x.texto||x.tipo));toast("Moved to the Bin")}).catch(function(e){msg="Error: "+(e&&e.message);render()});
 }
 function restoreItem(id){
   var x=hist.filter(function(i){return i.id===id})[0];if(!x)return;
   var rec=Object.assign({},x);delete rec.id;delete rec.apagadoEm;delete rec.apagadoPor;
-  root.collection(x.tipo==="nota"?"notas":"lancamentos").add(rec).then(function(){return root.collection("historico").doc(id).delete()}).then(function(){logAdm("admin_dados","restaurou "+(x.local||x.texto||x.tipo));toast("Restaurado ♻️")}).catch(function(e){msg="Erro: "+(e&&e.message);render()});
+  root.collection(x.tipo==="nota"?"notas":"lancamentos").add(rec).then(function(){return root.collection("historico").doc(id).delete()}).then(function(){logAdm("admin_dados","restored "+(x.local||x.texto||x.tipo));toast("Restored ♻️")}).catch(function(e){msg="Error: "+(e&&e.message);render()});
 }
-function delDoc(col,id,txt){if(!confirm("Apagar de vez"+(txt?": "+txt:"")+"? Não dá para desfazer."))return;root.collection(col).doc(id).delete().then(function(){logAdm("admin_dados","apagou de vez ("+col+"): "+(txt||id));toast("Apagado")}).catch(function(e){msg="Erro: "+(e&&e.message);render()})}
-function delArq(id){var a=arqs.filter(function(x){return x.id===id})[0];if(!a||!confirm("Apagar o arquivo \""+a.nome+"\" de vez?"))return;
+function delDoc(col,id,txt){if(!confirm("Delete permanently"+(txt?": "+txt:"")+"? This cannot be undone."))return;root.collection(col).doc(id).delete().then(function(){logAdm("admin_dados","permanently deleted ("+col+"): "+(txt||id));toast("Deleted")}).catch(function(e){msg="Error: "+(e&&e.message);render()})}
+function delArq(id){var a=arqs.filter(function(x){return x.id===id})[0];if(!a||!confirm("Permanently delete the file \""+a.nome+"\"?"))return;
   var ref=root.collection("arquivos").doc(id);
-  ref.collection("partes").get().then(function(sn){return Promise.all(sn.docs.map(function(d){return ref.collection("partes").doc(d.id).delete()}))}).then(function(){return ref.delete()}).then(function(){logAdm("admin_dados","apagou arquivo "+a.nome);toast("Arquivo apagado")}).catch(function(e){msg="Erro: "+(e&&e.message);render()})}
-function batchDel(refs,done){var f=firebase.firestore(),i=0;(function next(){if(i>=refs.length){done();return}var b=f.batch();refs.slice(i,i+400).forEach(function(r){b.delete(r)});i+=400;b.commit().then(next).catch(function(e){msg="Erro: "+(e&&e.message);render()})})()}
+  ref.collection("partes").get().then(function(sn){return Promise.all(sn.docs.map(function(d){return ref.collection("partes").doc(d.id).delete()}))}).then(function(){return ref.delete()}).then(function(){logAdm("admin_dados","deleted file "+a.nome);toast("File deleted")}).catch(function(e){msg="Error: "+(e&&e.message);render()})}
+function batchDel(refs,done){var f=firebase.firestore(),i=0;(function next(){if(i>=refs.length){done();return}var b=f.batch();refs.slice(i,i+400).forEach(function(r){b.delete(r)});i+=400;b.commit().then(next).catch(function(e){msg="Error: "+(e&&e.message);render()})})()}
 function pruneLogs(days){var cut=Date.now()-days*864e5;
-  root.collection("logs").where("quando","<",cut).get().then(function(s){if(!s.size){toast("Nada para limpar");return}if(!confirm("Apagar "+s.size+" registros do histórico com mais de "+days+" dias?"))return;batchDel(s.docs.map(function(d){return d.ref}),function(){logAdm("admin_dados","limpou "+s.size+" registros antigos do histórico");loadLogs();toast("Histórico limpo")})}).catch(function(e){msg="Erro: "+(e&&e.message);render()})}
+  root.collection("logs").where("quando","<",cut).get().then(function(s){if(!s.size){toast("Nothing to clear");return}if(!confirm("Delete "+s.size+" activity entries older than "+days+" days?"))return;batchDel(s.docs.map(function(d){return d.ref}),function(){logAdm("admin_dados","cleared "+s.size+" old activity entries");loadLogs();toast("Activity log cleared")})}).catch(function(e){msg="Error: "+(e&&e.message);render()})}
 function fetchAll(){var cols=["lancamentos","historico","notas","config","usuarios","logs","fixas"],out={};
   return Promise.all(cols.map(function(c){return root.collection(c).get().then(function(s){out[c]=s.docs.map(mp)})})).then(function(){return root.collection("admin").doc("acesso").get()}).then(function(s){out.admin=s.exists?[Object.assign({id:"acesso"},s.data())]:[];return out})}
-function importar(file){var r=new FileReader();r.onload=function(){var j;try{j=JSON.parse(r.result)}catch(e){msg="Arquivo inválido.";render();return}
+function importar(file){var r=new FileReader();r.onload=function(){var j;try{j=JSON.parse(r.result)}catch(e){msg="Invalid file.";render();return}
   var cols=["lancamentos","historico","notas","config","usuarios","logs","fixas"],ops=[];
   cols.forEach(function(c){(j[c]||[]).forEach(function(d){var data=Object.assign({},d),id=data.id;delete data.id;ops.push([c,id,data])})});
-  if(!ops.length){msg="Nada para importar.";render();return}
-  if(!confirm("Importar "+ops.length+" registros? Registros com o mesmo ID serão sobrescritos."))return;
+  if(!ops.length){msg="Nothing to import.";render();return}
+  if(!confirm("Import "+ops.length+" records? Records with the same ID will be overwritten."))return;
   var f=firebase.firestore(),i=0;
-  (function next(){if(i>=ops.length){logAdm("admin_import",ops.length+" registros");msg="Importação concluída ("+ops.length+" registros).";render();return}
+  (function next(){if(i>=ops.length){logAdm("admin_import",ops.length+" records");msg="Import complete ("+ops.length+" records).";render();return}
     var b=f.batch();ops.slice(i,i+400).forEach(function(o){b.set(o[1]?root.collection(o[0]).doc(o[1]):root.collection(o[0]).doc(),o[2])});i+=400;
-    b.commit().then(next).catch(function(e){msg="Erro na importação: "+(e&&e.message);render()})})();
+    b.commit().then(next).catch(function(e){msg="Import error: "+(e&&e.message);render()})})();
 };r.readAsText(file)}
 
 function kpi(v,l){return '<div class="stat"><b>'+esc(v)+'</b><span>'+l+'</span></div>'}
-function viewLogin(){return '<div class="card login"><svg class="flag" viewBox="0 0 30 20"><rect width="10" height="20" fill="#169B62"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#FF883E"/></svg><h2>Área do administrador</h2><div class="mut">Entre com a conta Google do administrador.</div><button class="btn" id="g_in">Entrar com Google</button>'+(authMsg?'<div class="warn" style="margin:14px 0 0;text-align:left">'+esc(authMsg)+'</div>':'')+'</div>'}
-function viewNot(){return '<div class="card login"><h2>Acesso restrito</h2><div class="mut">A conta <b>'+esc(user.email||"")+'</b> não é administradora.</div><button class="btn" id="g_out">Sair</button></div>'}
+function viewLogin(){return '<div class="card login"><svg class="flag" viewBox="0 0 30 20"><rect width="10" height="20" fill="#169B62"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#FF883E"/></svg><h2>Administrator area</h2><div class="mut">Sign in with the Google account of the administrator.</div><button class="btn" id="g_in">Sign in with Google</button>'+(authMsg?'<div class="warn" style="margin:14px 0 0;text-align:left">'+esc(authMsg)+'</div>':'')+'</div>'}
+function viewNot(){return '<div class="card login"><h2>Restricted access</h2><div class="mut">The account <b>'+esc(user.email||"")+'</b> is not an administrator.</div><button class="btn" id="g_out">Sign out</button></div>'}
 
 function viewPainel(){
   var ps=pessoas(),act=ps.filter(function(p){return p.ativo!==false}),cs=lanc.filter(isC),ac=lanc.filter(function(x){return !isC(x)});
   var tot=sum(cs),mk=mkey(0),mt=sum(cs.filter(function(x){return (x.data||"").slice(0,7)===mk})),st=settle(balances(lanc)),pend=sum(st);
-  var h='<div class="stats">'+kpi(fmt(mt),"Gasto neste mês")+kpi(fmt(tot),"Total geral")+kpi(cs.length,"Gastos lançados")+kpi(fmt(pend),"A acertar entre pessoas")+kpi(act.length,"Pessoas ativas")+kpi(usuarios.length+" de "+A.vinculos.length,"E-mails que já entraram")+'</div>';
+  var h='<div class="stats">'+kpi(fmt(mt),"Spent this month")+kpi(fmt(tot),"Total spent")+kpi(cs.length,"Expenses logged")+kpi(fmt(pend),"To settle up")+kpi(act.length,"Active people")+kpi(usuarios.length+" of "+A.vinculos.length,"Emails signed in")+'</div>';
   var al=[],semEntrar=A.vinculos.filter(function(v){return !usuarios.some(function(u){return (u.email||"").toLowerCase()===v.email})});
-  if(solic.length)al.push(["🔔",solic.length+(solic.length>1?" pedidos de acesso aguardando":" pedido de acesso aguardando"),"acesso"]);
-  if(semEntrar.length)al.push(["📭","Liberados que ainda não entraram: "+esc(semEntrar.map(function(v){return v.email}).join(", ")),"acesso"]);
+  if(solic.length)al.push(["🔔",solic.length+(solic.length>1?" access requests waiting":" access request waiting"),"acesso"]);
+  if(semEntrar.length)al.push(["📭","Approved but not yet signed in: "+esc(semEntrar.map(function(v){return v.email}).join(", ")),"acesso"]);
   var sp=act.reduce(function(s,p){return s+(+p.pct||0)},0);
-  if(cfgP.length&&Math.abs(sp-100)>0.05)al.push(["⚖️","As partes das pessoas somam "+pctf(sp)+"% (o ideal é 100%). Ajuste em Ajustes → Pessoas, no app.",""]);
-  var orf=cs.filter(function(x){return !ps.some(function(p){return p.id===payerId(x)})}).length;
-  if(orf)al.push(["👻",orf+" gasto(s) pago(s) por uma pessoa que não existe mais",""]);
+  if(cfgP.length&&Math.abs(sp-100)>0.05)al.push(["⚖️","The shares add up to "+pctf(sp)+"% (it should be 100%). Adjust under Settings → People in the app.",""]);
+  var orf=cs.filter(function(x){var py=pays(x);return Object.keys(py).some(function(id){return !ps.some(function(p){return p.id===id})})}).length;
+  if(orf)al.push(["👻",orf+"expense(s) paid by a person who no longer exists",""]);
   var atr=notas.filter(function(n){return !n.feito&&n.data&&n.data<today()}).length;
-  if(atr)al.push(["⏰",atr+" aviso(s) com data vencida","dados:avisos"]);
-  if(hist.length>=30)al.push(["🗑️","Lixeira com "+hist.length+" itens","dados:lixeira"]);
+  if(atr)al.push(["⏰",atr+"notice(s) past their due date","dados:avisos"]);
+  if(hist.length>=30)al.push(["🗑️","Bin holds "+hist.length+" items","dados:lixeira"]);
   var sc=cs.filter(function(x){return !x.cat}).length;
-  if(sc)al.push(["🏷️",sc+" gasto(s) sem categoria",""]);
+  if(sc)al.push(["🏷️",sc+"expense(s) without a category",""]);
   var sv=usuarios.filter(function(u){return !u.pid}).length;
-  if(sv)al.push(["🔗",sv+" usuário(s) sem nome vinculado","acesso"]);
-  h+='<div class="dh">Atenção</div>';
-  if(!al.length)h+='<div class="card"><span class="badge">Tudo em ordem</span> <span class="mut">Nenhum problema encontrado.</span></div>';
-  else h+='<div class="lst">'+al.map(function(a){return '<div class="al"><span class="e">'+a[0]+'</span><span class="t">'+a[1]+'</span>'+(a[2]?'<button class="sm" data-go="'+a[2]+'">Ver</button>':'')+'</div>'}).join("")+'</div>';
+  if(sv)al.push(["🔗",sv+"user(s) not linked to a person","acesso"]);
+  h+='<div class="dh">Needs attention</div>';
+  if(!al.length)h+='<div class="card"><span class="badge">All good</span> <span class="mut">No issues found.</span></div>';
+  else h+='<div class="lst">'+al.map(function(a){return '<div class="al"><span class="e">'+a[0]+'</span><span class="t">'+a[1]+'</span>'+(a[2]?'<button class="sm" data-go="'+a[2]+'">View</button>':'')+'</div>'}).join("")+'</div>';
   var ms=[],mx=1;for(var i=-5;i<=0;i++){var k=mkey(i),v=sum(cs.filter(function(x){return (x.data||"").slice(0,7)===k}));ms.push({k:k,v:v});if(v>mx)mx=v}
-  h+='<div class="dh">Gastos nos últimos 6 meses</div><div class="card"><div class="chart">'+ms.map(function(m,i){var p=m.k.split("-");return '<div'+(i===5?' class="cur"':'')+'><b>'+(m.v?Math.round(m.v/100):"")+'</b><i style="height:'+Math.max(3,Math.round(m.v/mx*80))+'%"></i>'+new Date(+p[0],+p[1]-1,1).toLocaleDateString("pt-BR",{month:"short"}).replace(".","")+'</div>'}).join("")+'</div></div>';
-  var by={},cnt={};cs.forEach(function(x){var k=payerId(x);by[k]=(by[k]||0)+x.valor;cnt[k]=(cnt[k]||0)+1});
+  h+='<div class="dh">Spending over the last 6 months</div><div class="card"><div class="chart">'+ms.map(function(m,i){var p=m.k.split("-");return '<div'+(i===5?' class="cur"':'')+'><b>'+(m.v?Math.round(m.v/100):"")+'</b><i style="height:'+Math.max(3,Math.round(m.v/mx*80))+'%"></i>'+new Date(+p[0],+p[1]-1,1).toLocaleDateString("en-IE",{month:"short"}).replace(".","")+'</div>'}).join("")+'</div></div>';
+  var by={},cnt={};cs.forEach(function(x){var py=pays(x);for(var k in py){by[k]=(by[k]||0)+py[k];cnt[k]=(cnt[k]||0)+1}});
   var lc={};lanc.forEach(function(x){var k=x.lanc||"";lc[k]=(lc[k]||0)+1});
   var ids=ps.map(function(p){return p.id});Object.keys(by).forEach(function(k){if(ids.indexOf(k)<0)ids.push(k)});
-  h+='<div class="dh">Por pessoa</div><div class="lst">'+ids.map(function(id){var p=ps.filter(function(x){return x.id===id})[0];return '<div class="rw"><div class="rw-m"><span class="av" style="background:#169B62">'+esc((pn(id)||"?").charAt(0).toUpperCase())+'</span><div class="rw-t"><div class="hd">'+esc(pn(id))+(p&&p.ativo===false?' <span class="tg">arquivada</span>':'')+'</div><div class="mut">'+(cnt[id]||0)+' gasto(s) pago(s) · parte '+(p?pctf(p.pct)+'%':'—')+'</div></div><div class="amt">'+fmt(by[id]||0)+'</div></div></div>'}).join("")+'</div>';
-  h+='<div class="dh">Atividade recente</div>';
-  if(!logsOk)h+='<div class="card empty">Carregando…</div>';
-  else if(!logs.length)h+='<div class="card empty">Sem atividade registrada.</div>';
-  else h+='<div class="lst">'+logs.slice(0,6).map(function(l){return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(LAB[l.acao]||l.acao)+'</div><div class="mut">'+esc(l.nome||"")+(l.detalhe?' · '+esc(l.detalhe):'')+'</div></div><span class="mut">'+dt(l.quando)+'</span></div></div>'}).join("")+'</div><button class="lnk" data-go="log" style="margin:-4px 4px 12px">Ver tudo →</button>';
+  h+='<div class="dh">By person</div><div class="lst">'+ids.map(function(id){var p=ps.filter(function(x){return x.id===id})[0];return '<div class="rw"><div class="rw-m"><span class="av" style="background:#169B62">'+esc((pn(id)||"?").charAt(0).toUpperCase())+'</span><div class="rw-t"><div class="hd">'+esc(pn(id))+(p&&p.ativo===false?' <span class="tg">archived</span>':'')+'</div><div class="mut">'+(cnt[id]||0)+' expense(s) paid · share '+(p?pctf(p.pct)+'%':'—')+'</div></div><div class="amt">'+fmt(by[id]||0)+'</div></div></div>'}).join("")+'</div>';
+  h+='<div class="dh">Recent activity</div>';
+  if(!logsOk)h+='<div class="card empty">Loading…</div>';
+  else if(!logs.length)h+='<div class="card empty">No activity recorded.</div>';
+  else h+='<div class="lst">'+logs.slice(0,6).map(function(l){return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(LAB[l.acao]||l.acao)+'</div><div class="mut">'+esc(l.nome||"")+(l.detalhe?' · '+esc(l.detalhe):'')+'</div></div><span class="mut">'+dt(l.quando)+'</span></div></div>'}).join("")+'</div><button class="lnk" data-go="log" style="margin:-4px 4px 12px">View all →</button>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 
 function viewAcesso(){
   var h='';
-  if(solic.length)h+='<div class="dh">Pedidos de acesso</div><div class="lst">'+solic.map(function(r){return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(r.nome||"Sem nome")+'</div><div class="mut">'+esc(r.email||"")+' · '+dt(r.quando)+'</div></div></div><div class="row" style="padding:0 14px 12px"><select data-rp="'+esc(r.id)+'">'+popts("")+'</select><button class="sm go" data-ra="'+esc(r.id)+'">Aprovar</button><button class="sm" data-rd="'+esc(r.id)+'">Recusar</button></div></div>'}).join("")+'</div>';
-  h+='<div class="dh">Pessoas do grupo</div><div class="lst">'+pessoas().filter(function(p){return p.ativo!==false}).map(function(p){var vs=A.vinculos.filter(function(v){return v.pid===p.id});return '<div class="rw"><div class="rw-m"><span class="av" style="background:#169B62">'+esc(p.nome.charAt(0).toUpperCase())+'</span><div class="rw-t"><div class="hd">'+esc(p.nome)+(p.grupo?' <span class="tg">'+esc(p.grupo)+'</span>':'')+'</div><div class="mut">'+(vs.length?esc(vs.map(function(v){return v.email}).join(", ")):'Nenhum e-mail ligado')+'</div></div><span class="mut">'+pctf(p.pct)+'%</span></div></div>'}).join("")+'</div>';
-  h+='<div class="dh">E-mails liberados</div>';
-  if(!A.vinculos.length)h+='<div class="card empty">Nenhum e-mail liberado ainda.</div>';
-  else h+='<div class="lst">'+A.vinculos.map(function(v,i){var u=usuarios.filter(function(x){return (x.email||"").toLowerCase()===v.email})[0],ll=logsOk?lastLogin(v.email):0;return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(v.email)+'</div><div class="mut">'+(u?'Já entrou':'Ainda não entrou')+(ll?' · último login '+dt(ll):'')+'</div></div></div><div class="row" style="padding:0 14px 12px"><select data-vp="'+i+'">'+popts(v.pid)+'</select><button class="sm" data-vr="'+i+'">Remover acesso</button></div></div>'}).join("")+'</div>';
-  h+='<div class="dh">Liberar novo e-mail</div><div class="card"><input id="a_em" type="email" placeholder="pessoa@gmail.com"><div class="row" style="margin-top:8px"><select id="a_ps">'+popts("")+'</select><button class="sm go" id="a_add">Liberar</button></div><div class="mut" style="margin-top:8px">Só e-mails desta lista conseguem entrar no app. Cada e-mail fica ligado a uma pessoa.</div></div>';
-  h+='<div class="dh">Quem já entrou no app</div>';
-  if(!usuarios.length)h+='<div class="card empty">Ninguém ainda.</div>';
-  else h+='<div class="lst">'+usuarios.map(function(u){return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(u.nome||u.email||"")+'</div><div class="mut">'+esc(u.email||"")+' · '+esc(pn(u.pid))+' · vinculado em '+dt(u.atualizado)+'</div></div><button class="sm" data-ud="'+esc(u.id)+'">Desvincular</button></div></div>'}).join("")+'</div>';
+  if(solic.length)h+='<div class="dh">Access requests</div><div class="lst">'+solic.map(function(r){return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(r.nome||"No name")+'</div><div class="mut">'+esc(r.email||"")+' · '+dt(r.quando)+'</div></div></div><div class="row" style="padding:0 14px 12px"><select data-rp="'+esc(r.id)+'">'+popts("")+'</select><button class="sm go" data-ra="'+esc(r.id)+'">Approve</button><button class="sm" data-rd="'+esc(r.id)+'">Decline</button></div></div>'}).join("")+'</div>';
+  h+='<div class="dh">People in the group</div><div class="lst">'+pessoas().filter(function(p){return p.ativo!==false}).map(function(p){var vs=A.vinculos.filter(function(v){return v.pid===p.id});return '<div class="rw"><div class="rw-m"><span class="av" style="background:#169B62">'+esc(p.nome.charAt(0).toUpperCase())+'</span><div class="rw-t"><div class="hd">'+esc(p.nome)+(p.grupo?' <span class="tg">'+esc(p.grupo)+'</span>':'')+'</div><div class="mut">'+(vs.length?esc(vs.map(function(v){return v.email}).join(", ")):'No email linked')+'</div></div><span class="mut">'+pctf(p.pct)+'%</span></div></div>'}).join("")+'</div>';
+  h+='<div class="dh">Approved emails</div>';
+  if(!A.vinculos.length)h+='<div class="card empty">No approved emails yet.</div>';
+  else h+='<div class="lst">'+A.vinculos.map(function(v,i){var u=usuarios.filter(function(x){return (x.email||"").toLowerCase()===v.email})[0],ll=logsOk?lastLogin(v.email):0;return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(v.email)+'</div><div class="mut">'+(u?'Signed in':'Not signed in yet')+(ll?' · last login '+dt(ll):'')+'</div></div></div><div class="row" style="padding:0 14px 12px"><select data-vp="'+i+'">'+popts(v.pid)+'</select><button class="sm" data-vr="'+i+'">Remove access</button></div></div>'}).join("")+'</div>';
+  h+='<div class="dh">Approve a new email</div><div class="card"><input id="a_em" type="email" placeholder="pessoa@gmail.com"><div class="row" style="margin-top:8px"><select id="a_ps">'+popts("")+'</select><button class="sm go" id="a_add">Approve</button></div><div class="mut" style="margin-top:8px">Only emails on this list can sign in to the app. Each email is linked to one person.</div></div>';
+  h+='<div class="dh">Who has signed in</div>';
+  if(!usuarios.length)h+='<div class="card empty">Nobody yet.</div>';
+  else h+='<div class="lst">'+usuarios.map(function(u){return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(u.nome||u.email||"")+'</div><div class="mut">'+esc(u.email||"")+' · '+esc(pn(u.pid))+' · linked on '+dt(u.atualizado)+'</div></div><button class="sm" data-ud="'+esc(u.id)+'">Unlink</button></div></div>'}).join("")+'</div>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 
-function who(x){return esc(pn(payerId(x)))}
+function who(x){return esc(payName(x))}
 function viewDados(){
-  var tabs=[["gastos","Gastos",lanc.length],["avisos","Avisos",notas.length],["fixas","Fixas",fixas.length],["lixeira","Lixeira",hist.length],["arquivos","Arquivos",arqs.length]];
+  var tabs=[["gastos","Expenses",lanc.length],["avisos","Notices",notas.length],["fixas","Recurring",fixas.length],["lixeira","Bin",hist.length],["arquivos","Files",arqs.length]];
   var h='<div class="seg">'+tabs.map(function(t){return '<button data-ds="'+t[0]+'" class="'+(dsub===t[0]?"on":"")+'">'+t[1]+' <span>'+t[2]+'</span></button>'}).join("")+'</div>';
   var qq=q.toLowerCase();
-  if(dsub==="gastos"||dsub==="avisos")h+='<input id="d_q" type="search" placeholder="Buscar" value="'+esc(q)+'" style="margin-bottom:12px">';
+  if(dsub==="gastos"||dsub==="avisos")h+='<input id="d_q" type="search" placeholder="Search" value="'+esc(q)+'" style="margin-bottom:12px">';
   if(dsub==="gastos"){
-    var l=lanc.filter(function(x){return !qq||((x.local||"")+" "+(x.itens||"")+" "+pn(payerId(x))).toLowerCase().indexOf(qq)>-1}).sort(function(a,b){return (b.data||"").localeCompare(a.data||"")||(b.criado||0)-(a.criado||0)});
-    if(!l.length)return h+'<div class="card empty">Nada encontrado.</div>';
+    var l=lanc.filter(function(x){return !qq||((x.local||"")+" "+(x.itens||"")+" "+payName(x)).toLowerCase().indexOf(qq)>-1}).sort(function(a,b){return (b.data||"").localeCompare(a.data||"")||(b.criado||0)-(a.criado||0)});
+    if(!l.length)return h+'<div class="card empty">Nothing found.</div>';
     var tot=l.length;l=l.slice(0,lim);
     h+='<div class="lst">'+l.map(function(x){
-      if(!isC(x))return '<div class="rw it"><div class="rw-m"><span class="ci" style="--c:var(--ac)">💸</span><div class="rw-t"><div class="hd">Acerto pago</div><div class="mut">'+esc(gname(gk(norm(x.de))))+' → '+esc(gname(gk(norm(x.para))))+' · '+br(x.data)+'</div></div><div class="amt">'+fmt(x.valor)+'</div></div><div class="det"><button class="sm" data-tr="lancamentos|'+esc(x.id)+'">Mover para a Lixeira</button></div></div>';
+      if(!isC(x))return '<div class="rw it"><div class="rw-m"><span class="ci" style="--c:var(--ac)">💸</span><div class="rw-t"><div class="hd">Settlement paid</div><div class="mut">'+esc(gname(gk(norm(x.de))))+' → '+esc(gname(gk(norm(x.para))))+' · '+br(x.data)+'</div></div><div class="amt">'+fmt(x.valor)+'</div></div><div class="det"><button class="sm" data-tr="lancamentos|'+esc(x.id)+'">Move to the Bin</button></div></div>';
       var c=catOf(x.cat),d=x.div||LEG,g={};for(var id in d){var k=gk(id);g[k]=(g[k]||0)+d[id]}
-      return '<div class="rw it"><div class="rw-m">'+ci(c)+'<div class="rw-t"><div class="hd">'+esc(x.local||c[2])+'</div><div class="mut">Pago por <b>'+who(x)+'</b> · '+br(x.data)+'</div></div><div class="amt">'+fmt(x.valor)+'</div></div><div class="det">'+(x.itens?'<div class="nt">'+esc(x.itens)+'</div>':'')+'<div class="kv"><span>Categoria</span><span>'+c[2]+'</span></div><div class="kv"><span>Lançado por</span><span>'+esc(x.lanc?pn(x.lanc):"não registrado")+'</span></div><div class="kv"><span>Criado em</span><span>'+dt(x.criado)+'</span></div>'+Object.keys(g).map(function(k){return '<div class="kv"><span>Parte de '+esc(gname(k))+' ('+pctf(g[k]*100)+'%)</span><span>'+fmt(Math.round(x.valor*g[k]))+'</span></div>'}).join("")+'<div style="margin-top:10px"><button class="sm" data-tr="lancamentos|'+esc(x.id)+'">Mover para a Lixeira</button></div></div></div>'}).join("")+'</div>';
-    if(tot>l.length)h+='<button class="btn" data-more="1" style="margin-top:0">Mostrar mais ('+(tot-l.length)+')</button>';
+      return '<div class="rw it"><div class="rw-m">'+ci(c)+'<div class="rw-t"><div class="hd">'+esc(x.local||c[2])+'</div><div class="mut">'+(Object.keys(pays(x)).length>1?'Paid by':'Paid by')+' <b>'+who(x)+'</b> · '+br(x.data)+'</div></div><div class="amt">'+fmt(x.valor)+'</div></div><div class="det">'+(x.itens?'<div class="nt">'+esc(x.itens)+'</div>':'')+'<div class="kv"><span>Category</span><span>'+c[2]+'</span></div><div class="kv"><span>Logged by</span><span>'+esc(x.lanc?pn(x.lanc):"not recorded")+'</span></div><div class="kv"><span>Created</span><span>'+dt(x.criado)+'</span></div>'+Object.keys(g).map(function(k){return '<div class="kv"><span>Share of '+esc(gname(k))+' ('+pctf(g[k]*100)+'%)</span><span>'+fmt(Math.round(x.valor*g[k]))+'</span></div>'}).join("")+(Object.keys(pays(x)).length>1?Object.keys(pays(x)).map(function(id){return '<div class="kv"><span>Paid: '+esc(pn(id))+'</span><span>'+fmt(pays(x)[id])+'</span></div>'}).join(""):"")+'<div style="margin-top:10px"><button class="sm" data-tr="lancamentos|'+esc(x.id)+'">Move to the Bin</button></div></div></div>'}).join("")+'</div>';
+    if(tot>l.length)h+='<button class="btn" data-more="1" style="margin-top:0">Show more ('+(tot-l.length)+')</button>';
   }else if(dsub==="avisos"){
     var n=notas.filter(function(x){return !qq||((x.texto||"")+" "+pn(x.autor)).toLowerCase().indexOf(qq)>-1}).sort(function(a,b){return (b.criado||0)-(a.criado||0)});
-    if(!n.length)return h+'<div class="card empty">Nada encontrado.</div>';
-    h+='<div class="lst">'+n.slice(0,lim).map(function(x){return '<div class="rw it"><div class="rw-m"><span class="ci" style="--c:'+(x.lista?'#FF883E':'#169B62')+'">'+(x.lista?"🛒":x.fixado?"📌":"📝")+'</span><div class="rw-t"><div class="hd">'+esc(x.texto)+'</div><div class="mut">'+esc(pn(x.autor))+(x.para?' → '+esc(pn(x.para)):'')+(x.data?' · '+br(x.data):'')+(x.feito?' · feito':'')+'</div></div></div><div class="det"><div class="nt">'+esc(x.texto)+'</div><div class="kv"><span>Criado em</span><span>'+dt(x.criado)+'</span></div><div class="kv"><span>Tipo</span><span>'+(x.lista?"Lista de compras":"Aviso")+(x.fixado?" · fixado":"")+'</span></div><div style="margin-top:10px"><button class="sm" data-tr="notas|'+esc(x.id)+'">Mover para a Lixeira</button></div></div></div>'}).join("")+'</div>';
+    if(!n.length)return h+'<div class="card empty">Nothing found.</div>';
+    h+='<div class="lst">'+n.slice(0,lim).map(function(x){return '<div class="rw it"><div class="rw-m"><span class="ci" style="--c:'+(x.lista?'#FF883E':'#169B62')+'">'+(x.lista?"🛒":x.fixado?"📌":"📝")+'</span><div class="rw-t"><div class="hd">'+esc(x.texto)+'</div><div class="mut">'+esc(pn(x.autor))+(x.para?' → '+esc(pn(x.para)):'')+(x.data?' · '+br(x.data):'')+(x.feito?' · done':'')+'</div></div></div><div class="det"><div class="nt">'+esc(x.texto)+'</div><div class="kv"><span>Created</span><span>'+dt(x.criado)+'</span></div><div class="kv"><span>Type</span><span>'+(x.lista?"Shopping list":"Notice")+(x.fixado?" · pinned":"")+'</span></div><div style="margin-top:10px"><button class="sm" data-tr="notas|'+esc(x.id)+'">Move to the Bin</button></div></div></div>'}).join("")+'</div>';
   }else if(dsub==="fixas"){
-    if(!fixas.length)return h+'<div class="card empty">Nenhuma conta fixa.</div>';
-    h+='<div class="lst">'+fixas.slice().sort(function(a,b){return (+a.dia||0)-(+b.dia||0)}).map(function(f){var c=catOf(f.cat);return '<div class="rw"><div class="rw-m">'+ci(c)+'<div class="rw-t"><div class="hd">'+esc(f.nome)+'</div><div class="mut">Dia '+(+f.dia)+' · paga '+esc(pn(f.pid))+'</div></div><div class="amt">'+fmt(f.valor)+'</div><button class="sm" data-dd="fixas|'+esc(f.id)+'|'+esc(f.nome)+'">Apagar</button></div></div>'}).join("")+'</div>';
+    if(!fixas.length)return h+'<div class="card empty">No recurring bills.</div>';
+    h+='<div class="lst">'+fixas.slice().sort(function(a,b){return (+a.dia||0)-(+b.dia||0)}).map(function(f){var c=catOf(f.cat);return '<div class="rw"><div class="rw-m">'+ci(c)+'<div class="rw-t"><div class="hd">'+esc(f.nome)+'</div><div class="mut">Day '+(+f.dia)+' · paid by '+esc(pn(f.pid))+'</div></div><div class="amt">'+fmt(f.valor)+'</div><button class="sm" data-dd="fixas|'+esc(f.id)+'|'+esc(f.nome)+'">Delete</button></div></div>'}).join("")+'</div>';
   }else if(dsub==="lixeira"){
-    if(!hist.length)return h+'<div class="card empty">A Lixeira está vazia.</div>';
-    h+='<div class="lst">'+hist.slice().sort(function(a,b){return (b.apagadoEm||0)-(a.apagadoEm||0)}).map(function(x){var isN=x.tipo==="nota",c=catOf(x.cat);return '<div class="rw"><div class="rw-m">'+(isN?'<span class="ci" style="--c:var(--ac)">📝</span>':ci(c))+'<div class="rw-t"><div class="hd">'+esc(isN?x.texto:(x.tipo==="acerto"?"Acerto pago":(x.local||c[2])))+'</div><div class="mut">Apagado em '+dt(x.apagadoEm)+(x.apagadoPor?' por '+esc(x.apagadoPor==="admin"?"admin":pn(x.apagadoPor)):'')+'</div></div>'+(isN?'':'<div class="amt">'+fmt(x.valor)+'</div>')+'</div><div class="row" style="padding:0 14px 12px"><button class="sm go" data-rs="'+esc(x.id)+'">Restaurar</button><button class="sm" data-dd="historico|'+esc(x.id)+'|">Apagar de vez</button></div></div>'}).join("")+'</div><button class="sm" id="a_clr" style="margin-bottom:12px">Esvaziar a Lixeira</button>';
+    if(!hist.length)return h+'<div class="card empty">The Bin is empty.</div>';
+    h+='<div class="lst">'+hist.slice().sort(function(a,b){return (b.apagadoEm||0)-(a.apagadoEm||0)}).map(function(x){var isN=x.tipo==="nota",c=catOf(x.cat);return '<div class="rw"><div class="rw-m">'+(isN?'<span class="ci" style="--c:var(--ac)">📝</span>':ci(c))+'<div class="rw-t"><div class="hd">'+esc(isN?x.texto:(x.tipo==="acerto"?"Settlement paid":(x.local||c[2])))+'</div><div class="mut">Deleted on '+dt(x.apagadoEm)+(x.apagadoPor?' by '+esc(x.apagadoPor==="admin"?"admin":pn(x.apagadoPor)):'')+'</div></div>'+(isN?'':'<div class="amt">'+fmt(x.valor)+'</div>')+'</div><div class="row" style="padding:0 14px 12px"><button class="sm go" data-rs="'+esc(x.id)+'">Restore</button><button class="sm" data-dd="historico|'+esc(x.id)+'|">Delete permanently</button></div></div>'}).join("")+'</div><button class="sm" id="a_clr" style="margin-bottom:12px">Empty the Bin</button>';
   }else{
-    if(!arqs.length)return h+'<div class="card empty">Nenhum arquivo da casa. Os arquivos pessoais são privados e não aparecem aqui.</div>';
-    h+='<div class="mut intro">Só os arquivos da casa aparecem aqui. Documentos pessoais são privados.</div><div class="lst">'+arqs.slice().sort(function(a,b){return (b.criado||0)-(a.criado||0)}).map(function(a){return '<div class="rw"><div class="rw-m"><span class="ci" style="--c:var(--ac)">📎</span><div class="rw-t"><div class="hd">'+esc(a.nome)+'</div><div class="mut">'+(((a.tam||0)/1048576).toFixed(2))+' MB · '+esc(a.dono||"")+' · '+dt(a.criado)+'</div></div><button class="sm" data-da="'+esc(a.id)+'">Apagar</button></div></div>'}).join("")+'</div>';
+    if(!arqs.length)return h+'<div class="card empty">No household files. Personal files are private and do not appear here.</div>';
+    h+='<div class="mut intro">Only household files appear here. Personal documents are private.</div><div class="lst">'+arqs.slice().sort(function(a,b){return (b.criado||0)-(a.criado||0)}).map(function(a){return '<div class="rw"><div class="rw-m"><span class="ci" style="--c:var(--ac)">📎</span><div class="rw-t"><div class="hd">'+esc(a.nome)+'</div><div class="mut">'+(((a.tam||0)/1048576).toFixed(2))+' MB · '+esc(a.dono||"")+' · '+dt(a.criado)+'</div></div><button class="sm" data-da="'+esc(a.id)+'">Delete</button></div></div>'}).join("")+'</div>';
   }
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 
 function viewLog(){
-  if(!logsOk)return '<div class="card empty">Carregando…</div>';
+  if(!logsOk)return '<div class="card empty">Loading…</div>';
   var ac={},us={};logs.forEach(function(l){ac[l.acao]=1;var n=l.nome||l.email||"";if(n)us[n]=(us[n]||0)+1});
   var qq=q.toLowerCase(),l=logs.filter(function(x){return (!fa||x.acao===fa)&&(!fu||(x.nome||x.email)===fu)&&(!qq||((x.nome||"")+" "+(x.email||"")+" "+(x.detalhe||"")).toLowerCase().indexOf(qq)>-1)});
-  var h='<div class="card"><input id="l_q" type="search" placeholder="Buscar pessoa ou detalhe" value="'+esc(q)+'"><div class="row" style="margin-top:8px"><select id="l_a"><option value="">Todas as ações</option>'+Object.keys(ac).map(function(k){return '<option value="'+esc(k)+'"'+(fa===k?" selected":"")+'>'+esc(LAB[k]||k)+'</option>'}).join("")+'</select><select id="l_u"><option value="">Todas as pessoas</option>'+Object.keys(us).sort().map(function(k){return '<option value="'+esc(k)+'"'+(fu===k?" selected":"")+'>'+esc(k)+' ('+us[k]+')</option>'}).join("")+'</select></div><div class="row" style="margin-top:8px"><button class="sm" id="l_r">Recarregar</button><button class="sm" id="l_x">Exportar CSV</button></div><div class="mut" style="margin-top:8px">'+l.length+' registro(s) · últimos 500</div></div>';
-  h+='<div class="lst">'+l.slice(0,150).map(function(x){return '<div class="rw it"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(LAB[x.acao]||x.acao)+'</div><div class="mut">'+esc(x.nome||"")+(x.detalhe?' · '+esc(x.detalhe):'')+'</div></div><span class="mut">'+dt(x.quando)+'</span></div><div class="det"><div class="kv"><span>Quem</span><span>'+esc(x.nome||"—")+'</span></div><div class="kv"><span>E-mail</span><span>'+esc(x.email||"—")+'</span></div><div class="kv"><span>Quando</span><span>'+dt(x.quando)+'</span></div>'+(x.detalhe?'<div class="nt" style="margin-top:6px">'+esc(x.detalhe)+'</div>':'')+'</div></div>'}).join("")+'</div>';
+  var h='<div class="card"><input id="l_q" type="search" placeholder="Search person or detail" value="'+esc(q)+'"><div class="row" style="margin-top:8px"><select id="l_a"><option value="">All actions</option>'+Object.keys(ac).map(function(k){return '<option value="'+esc(k)+'"'+(fa===k?" selected":"")+'>'+esc(LAB[k]||k)+'</option>'}).join("")+'</select><select id="l_u"><option value="">All people</option>'+Object.keys(us).sort().map(function(k){return '<option value="'+esc(k)+'"'+(fu===k?" selected":"")+'>'+esc(k)+' ('+us[k]+')</option>'}).join("")+'</select></div><div class="row" style="margin-top:8px"><button class="sm" id="l_r">Reload</button><button class="sm" id="l_x">Export CSV</button></div><div class="mut" style="margin-top:8px">'+l.length+' entries · latest 500</div></div>';
+  h+='<div class="lst">'+l.slice(0,150).map(function(x){return '<div class="rw it"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(LAB[x.acao]||x.acao)+'</div><div class="mut">'+esc(x.nome||"")+(x.detalhe?' · '+esc(x.detalhe):'')+'</div></div><span class="mut">'+dt(x.quando)+'</span></div><div class="det"><div class="kv"><span>Who</span><span>'+esc(x.nome||"—")+'</span></div><div class="kv"><span>Email</span><span>'+esc(x.email||"—")+'</span></div><div class="kv"><span>When</span><span>'+dt(x.quando)+'</span></div>'+(x.detalhe?'<div class="nt" style="margin-top:6px">'+esc(x.detalhe)+'</div>':'')+'</div></div>'}).join("")+'</div>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 
 function viewSistema(){
-  var cnt=[["Gastos e acertos",lanc.length],["Avisos",notas.length],["Contas fixas",fixas.length],["Lixeira",hist.length],["Arquivos da casa",arqs.length+" ("+(arqs.reduce(function(s,a){return s+(a.tam||0)},0)/1048576).toFixed(1)+" MB)"],["Usuários",usuarios.length],["E-mails liberados",A.vinculos.length],["Histórico (carregado)",logsOk?logs.length:"…"]];
-  var h='<div class="dh">Dados armazenados</div><div class="card">'+cnt.map(function(c){return '<div class="kv"><span>'+c[0]+'</span><b>'+c[1]+'</b></div>'}).join("")+'</div>';
-  h+='<div class="dh">Backup</div><div class="card"><div class="mut" style="margin-bottom:10px">Baixe uma cópia de tudo (gastos, lixeira, avisos, configuração, usuários e histórico). Arquivos enviados não entram.</div><div class="row"><button class="sm go" id="a_exp">Backup completo (JSON)</button><button class="sm" id="a_csv">Gastos (CSV)</button></div><label>Restaurar um backup</label><input type="file" id="a_imp" accept=".json,application/json"><div class="mut" style="margin-top:6px">Registros com o mesmo ID são sobrescritos.</div></div>';
-  h+='<div class="dh">Manutenção</div><div class="lst"><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Esvaziar a Lixeira</div><div class="mut">Apaga de vez '+hist.length+' item(ns)</div></div><button class="sm" id="a_clr"'+(hist.length?'':' disabled')+'>Esvaziar</button></div></div><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Limpar histórico antigo</div><div class="mut">Remove registros com mais de 90 dias</div></div><button class="sm" id="a_prune">Limpar</button></div></div><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Limpar cache deste aparelho</div><div class="mut">Força o app a baixar a versão mais nova</div></div><button class="sm" id="a_cache">Limpar</button></div></div></div>';
-  h+='<div class="dh">Sobre</div><div class="card"><div class="kv"><span>Projeto Firebase</span><span>'+esc(FIREBASE_CONFIG.projectId||"—")+'</span></div><div class="kv"><span>Endereço</span><span>'+esc(location.host)+'</span></div><div class="kv"><span>Administrador</span><span>'+esc(user.email||"")+'</span></div></div><button class="sm" id="g_out" style="margin-bottom:12px">Sair</button>';
+  var cnt=[["Expenses and settlements",lanc.length],["Notices",notas.length],["Recurring bills",fixas.length],["Bin",hist.length],["Household files",arqs.length+" ("+(arqs.reduce(function(s,a){return s+(a.tam||0)},0)/1048576).toFixed(1)+" MB)"],["Users",usuarios.length],["Approved emails",A.vinculos.length],["Activity log (loaded)",logsOk?logs.length:"…"]];
+  var h='<div class="dh">Stored data</div><div class="card">'+cnt.map(function(c){return '<div class="kv"><span>'+c[0]+'</span><b>'+c[1]+'</b></div>'}).join("")+'</div>';
+  h+='<div class="dh">Backup</div><div class="card"><div class="mut" style="margin-bottom:10px">Download a copy of everything (expenses, bin, notices, settings, users and activity log). Uploaded files are not included.</div><div class="row"><button class="sm go" id="a_exp">Full backup (JSON)</button><button class="sm" id="a_csv">Expenses (CSV)</button></div><label>Restore a backup</label><input type="file" id="a_imp" accept=".json,application/json"><div class="mut" style="margin-top:6px">Records with the same ID are overwritten.</div></div>';
+  h+='<div class="dh">Maintenance</div><div class="lst"><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Empty the Bin</div><div class="mut">Permanently deletes '+hist.length+' item(s)</div></div><button class="sm" id="a_clr"'+(hist.length?'':' disabled')+'>Empty</button></div></div><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Clear old activity log</div><div class="mut">Removes entries older than 90 days</div></div><button class="sm" id="a_prune">Clear</button></div></div><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Clear cache on this device</div><div class="mut">Forces the app to download the latest version</div></div><button class="sm" id="a_cache">Clear</button></div></div></div>';
+  h+='<div class="dh">About</div><div class="card"><div class="kv"><span>Firebase project</span><span>'+esc(FIREBASE_CONFIG.projectId||"—")+'</span></div><div class="kv"><span>Address</span><span>'+esc(location.host)+'</span></div><div class="kv"><span>Administrator</span><span>'+esc(user.email||"")+'</span></div></div><button class="sm" id="g_out" style="margin-bottom:12px">Sign out</button>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 
@@ -254,12 +256,12 @@ function bind(v){
   var o=$("g_out");if(o)o.onclick=function(){auth.signOut().then(function(){location.reload()})};
   on(".it",function(e){e.onclick=function(ev){if(ev.target.closest("button,a,input,select,textarea,.det"))return;e.classList.toggle("open")}});
   on("[data-go]",function(b){b.onclick=function(){var t=b.getAttribute("data-go").split(":");tab=t[0];if(t[1])dsub=t[1];msg="";render();window.scrollTo(0,0)}});
-  on("[data-ra]",function(b){b.onclick=function(){var id=b.getAttribute("data-ra"),r=solic.filter(function(x){return x.id===id})[0],sel=v.querySelector('[data-rp="'+id+'"]');if(!r)return;addVinc(r.email,sel.value,"aprovou "+r.email+" → "+pn(sel.value)).then(function(){return root.collection("solicitacoes").doc(id).delete()})}});
+  on("[data-ra]",function(b){b.onclick=function(){var id=b.getAttribute("data-ra"),r=solic.filter(function(x){return x.id===id})[0],sel=v.querySelector('[data-rp="'+id+'"]');if(!r)return;addVinc(r.email,sel.value,"approved "+r.email+" → "+pn(sel.value)).then(function(){return root.collection("solicitacoes").doc(id).delete()})}});
   on("[data-rd]",function(b){b.onclick=function(){root.collection("solicitacoes").doc(b.getAttribute("data-rd")).delete()}});
-  on("[data-vp]",function(s){s.onchange=function(){var i=+s.getAttribute("data-vp"),v2=A.vinculos.slice();v2[i]=Object.assign({},v2[i],{pid:s.value});saveAcesso(v2,"alterou "+v2[i].email+" → "+pn(s.value))}});
-  on("[data-vr]",function(b){b.onclick=function(){var i=+b.getAttribute("data-vr"),e=A.vinculos[i].email;if(!confirm("Remover o acesso de "+e+"?"))return;saveAcesso(A.vinculos.filter(function(x,k){return k!==i}),"removeu "+e)}});
+  on("[data-vp]",function(s){s.onchange=function(){var i=+s.getAttribute("data-vp"),v2=A.vinculos.slice();v2[i]=Object.assign({},v2[i],{pid:s.value});saveAcesso(v2,"changed "+v2[i].email+" → "+pn(s.value))}});
+  on("[data-vr]",function(b){b.onclick=function(){var i=+b.getAttribute("data-vr"),e=A.vinculos[i].email;if(!confirm("Remove access for "+e+"?"))return;saveAcesso(A.vinculos.filter(function(x,k){return k!==i}),"removed "+e)}});
   var ad=$("a_add");if(ad)ad.onclick=function(){addVinc($("a_em").value,$("a_ps").value)};
-  on("[data-ud]",function(b){b.onclick=function(){if(confirm("Desvincular? Na próxima vez a pessoa escolhe o nome de novo."))root.collection("usuarios").doc(b.getAttribute("data-ud")).delete()}});
+  on("[data-ud]",function(b){b.onclick=function(){if(confirm("Unlink? Next time, the person will choose their name again."))root.collection("usuarios").doc(b.getAttribute("data-ud")).delete()}});
   on("[data-ds]",function(b){b.onclick=function(){dsub=b.getAttribute("data-ds");q="";lim=80;msg="";render()}});
   var dq=$("d_q");if(dq)dq.oninput=function(){q=dq.value;var p=dq.selectionStart;render();var n=$("d_q");n.focus();n.setSelectionRange(p,p)};
   on("[data-more]",function(b){b.onclick=function(){lim+=80;render()}});
@@ -267,30 +269,30 @@ function bind(v){
   on("[data-dd]",function(b){b.onclick=function(){var p=b.getAttribute("data-dd").split("|");delDoc(p[0],p[1],p[2])}});
   on("[data-rs]",function(b){b.onclick=function(){restoreItem(b.getAttribute("data-rs"))}});
   on("[data-da]",function(b){b.onclick=function(){delArq(b.getAttribute("data-da"))}});
-  var cl=$("a_clr");if(cl)cl.onclick=function(){if(!hist.length||!confirm("Apagar de vez "+hist.length+" itens da Lixeira? Não dá para desfazer."))return;var n=hist.length;batchDel(hist.map(function(h){return root.collection("historico").doc(h.id)}),function(){logAdm("admin_lixeira",n+" itens");toast("Lixeira esvaziada")})};
+  var cl=$("a_clr");if(cl)cl.onclick=function(){if(!hist.length||!confirm("Permanently delete "+hist.length+" items from the Bin? This cannot be undone."))return;var n=hist.length;batchDel(hist.map(function(h){return root.collection("historico").doc(h.id)}),function(){logAdm("admin_lixeira",n+" items");toast("Bin emptied")})};
   var pr=$("a_prune");if(pr)pr.onclick=function(){pruneLogs(90)};
-  var cc=$("a_cache");if(cc)cc.onclick=function(){var p=[];if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}));if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}));Promise.all(p).then(function(){toast("Cache limpo");setTimeout(function(){location.reload()},700)})};
+  var cc=$("a_cache");if(cc)cc.onclick=function(){var p=[];if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}));if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}));Promise.all(p).then(function(){toast("Cache cleared");setTimeout(function(){location.reload()},700)})};
   var lq=$("l_q");if(lq)lq.onchange=function(){q=lq.value;render()};
   var la=$("l_a");if(la)la.onchange=function(){fa=la.value;render()};
   var lu=$("l_u");if(lu)lu.onchange=function(){fu=lu.value;render()};
   var lr=$("l_r");if(lr)lr.onclick=function(){logsOk=false;render();loadLogs()};
-  var lx=$("l_x");if(lx)lx.onclick=function(){var rows=[["quando","nome","email","acao","detalhe"]];logs.forEach(function(x){rows.push([new Date(x.quando).toISOString(),x.nome,x.email,x.acao,x.detalhe])});dl("historico-my-ireland.csv",csv(rows),"text/csv")};
-  var ae=$("a_exp");if(ae)ae.onclick=function(){fetchAll().then(function(o){dl("backup-my-ireland-"+new Date().toISOString().slice(0,10)+".json",JSON.stringify(o,null,1))}).catch(function(e){msg="Erro: "+(e&&e.message);render()})};
-  var ac=$("a_csv");if(ac)ac.onclick=function(){var rows=[["data","local","valor","categoria","pago_por","itens","lancado_por"]];lanc.filter(isC).sort(function(a,b){return (a.data||"").localeCompare(b.data||"")}).forEach(function(x){rows.push([x.data,x.local||"",(x.valor/100).toFixed(2).replace(".",","),x.cat||"",pn(payerId(x)),x.itens||"",pn(x.lanc)])});dl("gastos-my-ireland.csv",csv(rows),"text/csv")};
+  var lx=$("l_x");if(lx)lx.onclick=function(){var rows=[["when","name","email","action","detail"]];logs.forEach(function(x){rows.push([new Date(x.quando).toISOString(),x.nome,x.email,x.acao,x.detalhe])});dl("activity-my-ireland.csv",csv(rows),"text/csv")};
+  var ae=$("a_exp");if(ae)ae.onclick=function(){fetchAll().then(function(o){dl("backup-my-ireland-"+new Date().toISOString().slice(0,10)+".json",JSON.stringify(o,null,1))}).catch(function(e){msg="Error: "+(e&&e.message);render()})};
+  var ac=$("a_csv");if(ac)ac.onclick=function(){var rows=[["date","place","amount","category","paid_by","items","logged_by"]];lanc.filter(isC).sort(function(a,b){return (a.data||"").localeCompare(b.data||"")}).forEach(function(x){rows.push([x.data,x.local||"",(x.valor/100).toFixed(2),x.cat||"",payName(x),x.itens||"",pn(x.lanc)])});dl("expenses-my-ireland.csv",csv(rows),"text/csv")};
   var ai=$("a_imp");if(ai)ai.onchange=function(){if(ai.files[0])importar(ai.files[0])};
 }
 var ICON={painel:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',acesso:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3-5.5 6.5-5.5s6 2 6.5 5.5M17 11.5a3 3 0 1 0 0-6M18.5 14.8c1.8.6 3 2.2 3.3 4.7"/></svg>',dados:'<svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>',log:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',sistema:'<svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>'};
 function render(){
   var v=$("view"),gate=!auth||needAuth||!user||notAdmin;
   $("nav").style.display=gate?"none":"";
-  if(!auth){v.innerHTML='<div class="warn">Firebase não configurado (firebase-config.js).</div>';return}
+  if(!auth){v.innerHTML='<div class="warn">Firebase is not configured (firebase-config.js).</div>';return}
   if(needAuth){v.innerHTML=viewLogin();bind(v);return}
-  if(!user){v.innerHTML='<div class="card empty">Carregando…</div>';return}
+  if(!user){v.innerHTML='<div class="card empty">Loading…</div>';return}
   if(notAdmin){v.innerHTML=viewNot();bind(v);return}
   var badge={acesso:solic.length};
-  $("nav").innerHTML=[["painel","Painel"],["acesso","Acesso"],["dados","Dados"],["log","Atividade"],["sistema","Sistema"]].map(function(x){return '<button data-t="'+x[0]+'" class="'+(tab===x[0]?"on":"")+'"><span>'+ICON[x[0]]+'</span>'+x[1]+(badge[x[0]]?'<i class="bdg">'+badge[x[0]]+'</i>':'')+'</button>'}).join("");
+  $("nav").innerHTML=[["painel","Dashboard"],["acesso","Access"],["dados","Data"],["log","Activity"],["sistema","System"]].map(function(x){return '<button data-t="'+x[0]+'" class="'+(tab===x[0]?"on":"")+'"><span>'+ICON[x[0]]+'</span>'+x[1]+(badge[x[0]]?'<i class="bdg">'+badge[x[0]]+'</i>':'')+'</button>'}).join("");
   Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){tab=b.getAttribute("data-t");msg="";q="";render();window.scrollTo(0,0)}});
-  var T={painel:"Painel",acesso:"Acesso",dados:"Dados",log:"Atividade",sistema:"Sistema"};
+  var T={painel:"Dashboard",acesso:"Access",dados:"Data",log:"Activity",sistema:"System"};
   v.innerHTML='<div class="pt"><h2>'+T[tab]+'</h2></div>'+(tab==="painel"?viewPainel():tab==="acesso"?viewAcesso():tab==="dados"?viewDados():tab==="log"?viewLog():viewSistema());
   bind(v);
 }
