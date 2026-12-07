@@ -3,7 +3,7 @@
 // e a restrição de domínio da chave no Google Cloud Console.
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyCEAXly9OqLmbhmENx8mnR1yfnPQTxs-z8",
-  authDomain: "myireland.netlify.app",
+  authDomain: "appirlanda-prax69.firebaseapp.com",
   projectId: "appirlanda-prax69",
   storageBucket: "appirlanda-prax69.firebasestorage.app",
   messagingSenderId: "199028481809",
