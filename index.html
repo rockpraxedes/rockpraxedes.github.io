@@ -29,6 +29,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="firebase-config.js"></script>
 <script>
 (function(){
@@ -709,8 +710,8 @@ function viewPerfil(){
   return '<div class="card"><div class="pfoto" id="pf_box">'+fotoHtml(f,nm)+'</div><div class="row" style="justify-content:center"><button class="sm go" id="pf_pick">'+(f?"Change photo":"Add photo")+'</button><button class="sm" id="pf_del"'+(f?'':' style="display:none"')+'>Remove</button></div><label>Full name</label><input id="pf_n" value="'+esc(nm)+'" maxlength="80" autocomplete="name"><label>Phone</label><input id="pf_t" type="tel" value="'+esc(p.telefone||"")+'" maxlength="30" autocomplete="tel"><label>Email</label><input value="'+esc(user.email||"")+'" disabled><label>Gender</label><select id="pf_g">'+[["N","Not informed"],["M","Male"],["F","Female"]].map(function(g){return '<option value="'+g[0]+'"'+((p.genero||"N")===g[0]?" selected":"")+'>'+g[1]+'</option>'}).join("")+'</select><label>Notes</label><textarea id="pf_o" rows="3" maxlength="500" style="width:100%">'+esc(p.obs||"")+'</textarea><button class="btn" id="pf_s">Save profile</button><div class="mut" style="margin-top:8px">Your name and photo appear in the chat. Phone, gender and notes are only visible to you and the app administrator.</div></div>'+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 function savePerfil(){
-  var foto=profFoto!==null?profFoto:((pubSelf&&pubSelf.foto)||""),d={nomeCompleto:$("pf_n").value.trim().slice(0,80),telefone:$("pf_t").value.trim().slice(0,30),genero:$("pf_g").value,obs:$("pf_o").value.trim().slice(0,500)};
-  db.perfis.doc(user.uid).set(d,{merge:true}).then(function(){return db.f.collection("publicos").doc(user.uid).set({nome:d.nomeCompleto||user.displayName||"",foto:foto,atualizado:Date.now()})}).then(function(){pubSelf={foto:foto};profFoto=null;toast("Profile saved ✅")}).catch(function(){msg="Couldn't save the profile.";render()});
+  var foto=profFoto!==null?profFoto:((pubSelf&&pubSelf.foto)||""),d={nomeCompleto:$("pf_n").value.trim().slice(0,80),telefone:$("pf_t").value.trim().slice(0,30),genero:$("pf_g").value,obs:$("pf_o").value.trim().slice(0,500)},st="perfil";
+  db.perfis.doc(user.uid).set(Object.assign({email:user.email||""},d),{merge:true}).then(function(){st="publico";return db.f.collection("publicos").doc(user.uid).set({nome:d.nomeCompleto||user.displayName||"",foto:foto,atualizado:Date.now()})}).then(function(){pubSelf={foto:foto};profFoto=null;toast("Profile saved ✅")}).catch(function(e){msg="Couldn't save the profile ("+st+": "+((e&&e.code)||"error")+").";render()});
 }
 function pubOf(uid){if(user&&uid===user.uid)return pubSelf||{foto:""};return pubC[uid]}
 function loadPub(uid){if(!uid||pubC[uid]!==undefined||(user&&uid===user.uid))return;pubC[uid]={foto:""};db.f.collection("publicos").doc(uid).get().then(function(s){if(s.exists){pubC[uid]={foto:s.data().foto||""};if(chatOpen)chatPaint();if(tab==="casa")rq()}}).catch(function(){})}
@@ -920,7 +921,7 @@ function viewWho(){var taken=members.filter(function(m){return m.id!==user.uid&&
   return '<div class="card"><div class="hd" style="font-size:18px">Who are you?'+hq("whoru")+'</div><div class="mut" style="margin:4px 0 12px">Signed in as '+esc(user.email||"")+'. '+(act.length?'Pick your name in this house, or add yourself.':'Add yourself to this house.')+'</div>'+(act.length?'<div class="who">'+act.map(function(p){return '<button data-iam="'+esc(p.id)+'">'+av(p.id)+'<small>'+esc(p.nome)+'</small></button>'}).join("")+'</div><div class="sep">or</div>':'')+'<label>Add me as a new person</label><input id="me_new" placeholder="Your name" value="'+esc(firstName())+'"><button class="btn" id="me_add">Add me</button><button class="sm" id="g_out2" style="margin-top:14px">Sign out</button></div>'}
 function setMe(pid){logAct("vinculo",(P(pid)||{}).nome||pid);db.collection("membros").doc(user.uid).set({pid:pid},{merge:true}).catch(function(){toast("Couldn't link the account")})}
 function bindAuth(v){
-  var g=$("g_in");if(g)g.onclick=function(){authMsg="";var pr=new firebase.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:"select_account"});db.auth.signInWithPopup(pr).catch(function(e){authMsg=authErr(e);render()})};
+  var g=$("g_in");if(g)g.onclick=function(){authMsg="";var tc=google.accounts.oauth2.initTokenClient({client_id:"199028481809-aipaa1cgu9tv7h6nu0ed99qn82ge8ps4.apps.googleusercontent.com",scope:"openid email profile",callback:function(r){if(r.error){authMsg=r.error;render();return}db.auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(null,r.access_token)).catch(function(e){authMsg=authErr(e);render()})},error_callback:function(){authMsg="Sign-in cancelled";render()}});tc.requestAccessToken({prompt:"select_account"})};
   var o=$("g_out2");if(o)o.onclick=signOut;
   var cc=$("cs_code");if(cc)cc.oninput=function(){joinCode=cc.value};
   var ma=$("me_add");if(ma)ma.onclick=function(){var n=$("me_new").value.trim();if(!n){toast("Enter your name");return}var id="p"+Date.now().toString(36);addPessoa(n,id);setMe(id)};
