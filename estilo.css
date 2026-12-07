@@ -241,3 +241,23 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ac);back
 .cd.soon{background:color-mix(in srgb,var(--ac2) 22%,var(--card));color:var(--tx)}
 .cd.now{background:var(--ac);color:var(--acx)}
 .cd.late{background:color-mix(in srgb,var(--bad) 16%,var(--card));color:var(--bad)}
+
+@font-face{font-family:Inter;font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/inter-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+.cl{display:flex;flex-direction:column;gap:1px;margin-top:2px}
+.ck{display:flex;align-items:center;gap:10px;border:0;background:transparent;padding:6px 2px;text-align:left;font:inherit;font-size:15px;color:var(--tx);width:100%;cursor:pointer}
+.ck i{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--bd);display:grid;place-items:center;font-style:normal;font-size:13px;color:#fff;font-weight:800;transition:background .15s,border-color .15s}
+.ck.on i{background:var(--ac);border-color:var(--ac)}
+.ck.on span{text-decoration:line-through;opacity:.5}
+.chart{display:flex;align-items:flex-end;gap:8px;height:120px;margin-top:14px}
+.chart div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;font-size:11px;color:var(--mut)}
+.chart i{display:block;width:100%;min-height:3px;background:var(--ac);border-radius:8px 8px 3px 3px;transition:height .6s}
+.chart div.cur i{background:var(--ac2)}
+.chart b{font-size:10.5px;color:var(--tx);font-weight:600}
+
+.rodape{max-width:640px;margin:18px auto 0;padding:0 14px;text-align:center;color:var(--mut);font-size:11.5px;letter-spacing:.01em}
+.cod{display:block;text-align:center;font:700 26px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.14em;padding:14px 8px;margin:8px 0;border:1.5px dashed var(--ac);border-radius:14px;color:var(--ac);user-select:all;word-break:break-all}
+.sep{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:12px;margin:16px 0 4px}
+.sep:before,.sep:after{content:"";flex:1;height:1px;background:var(--bd)}
+.btn.alt{background:var(--card);color:var(--tx);border:1px solid var(--bd);box-shadow:none}
+.login input{text-align:center;letter-spacing:.08em;text-transform:uppercase}
+.login .sm{margin-top:14px}

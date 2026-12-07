@@ -1,0 +1,7 @@
+*recovery*
+.env
+.env.*
+*.key
+*.pem
+backup-my-ireland-*.json
+node_modules/

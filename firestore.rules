@@ -6,68 +6,87 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email_verified == true;
     }
 
-    // ADMINISTRADOR: troque pelo(s) seu(s) e-mail(s) Google.
+    // ADMINISTRADOR: quem tem um documento admins/{uid} (criado só pelo console do Firebase).
+    // Nenhum e-mail fica escrito neste arquivo.
     function adm() {
-      return verificado() && request.auth.token.email in ['SEU_EMAIL@gmail.com'];
+      return verificado() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
-    // Membros: e-mails liberados pelo painel /admin (lista salva em grupos/{g}/admin/acesso).
-    function membro(g) {
-      return verificado()
-        && exists(/databases/$(database)/documents/grupos/$(g)/admin/acesso)
-        && request.auth.token.email in get(/databases/$(database)/documents/grupos/$(g)/admin/acesso).data.emails;
+    // Membro de uma casa: existe casas/{c}/membros/{meu uid}.
+    function membro(c) {
+      return verificado() && exists(/databases/$(database)/documents/casas/$(c)/membros/$(request.auth.uid));
     }
 
-    function ok(g) { return adm() || membro(g); }
-
-    match /grupos/{g}/lancamentos/{id} { allow read, write: if ok(g); }
-    match /grupos/{g}/historico/{id}   { allow read, write: if ok(g); }
-    match /grupos/{g}/notas/{id}       { allow read, write: if ok(g); }
-    match /grupos/{g}/config/{id}      { allow read, write: if ok(g); }
-    match /grupos/{g}/fixas/{id}       { allow read, write: if ok(g); }
-
-    match /grupos/{g}/usuarios/{uid} {
-      allow read: if ok(g);
-      allow write: if adm() || (ok(g) && request.auth.uid == uid);
+    match /admins/{uid} {
+      allow read: if verificado() && request.auth.uid == uid;
+      allow write: if false;
     }
 
-    // Log: membros só criam; só o admin lê.
-    match /grupos/{g}/logs/{id} {
-      allow create: if ok(g);
-      allow read, update, delete: if adm();
+    // Perfil de cada conta: cada um só lê/grava o seu; o admin só lê (lista de usuários e último acesso).
+    match /perfis/{uid} {
+      allow read: if verificado() && (request.auth.uid == uid || adm());
+      allow create, update: if verificado() && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.keys().hasOnly(['email', 'nome', 'criado', 'ultimoAcesso', 'casaId', 'casaIndividual']);
+      allow delete: if false;
     }
 
-    // Pedidos de acesso: qualquer pessoa logada cria o próprio pedido; só o admin lê.
-    match /grupos/{g}/solicitacoes/{uid} {
-      allow create, update: if verificado() && request.auth.uid == uid;
+    // Casa: o ID é o código (10 caracteres sorteados). Não dá para listar casas.
+    match /casas/{c} {
+      allow create: if verificado()
+        && c.matches('[A-HJ-NP-Z2-9]{10}')
+        && request.resource.data.criadaPor == request.auth.uid
+        && request.resource.data.keys().hasOnly(['criadaPor', 'criada']);
+      allow read: if membro(c);
+      allow update, delete: if false;
+
+      // Entrar numa casa = criar o próprio documento de membro (só funciona se a casa existe,
+      // ou seja, se a pessoa souber o código). Sair = apagar o próprio documento.
+      match /membros/{uid} {
+        allow read: if verificado() && (request.auth.uid == uid || membro(c));
+        allow create: if verificado() && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/casas/$(c))
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.keys().hasOnly(['email', 'nome', 'pid', 'entrou']);
+        allow update: if verificado() && request.auth.uid == uid
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.keys().hasOnly(['email', 'nome', 'pid', 'entrou']);
+        allow delete: if verificado() && request.auth.uid == uid;
+      }
+
+      match /lancamentos/{id} { allow read, write: if membro(c); }
+      match /historico/{id}   { allow read, write: if membro(c); }
+      match /notas/{id}       { allow read, write: if membro(c); }
+      match /config/{id}      { allow read, write: if membro(c); }
+      match /fixas/{id}       { allow read, write: if membro(c); }
+
+      match /logs/{id} {
+        allow create, read: if membro(c);
+        allow update, delete: if false;
+      }
+
+      // Arquivos: "casa" = todos os membros veem; "priv" = só quem está na lista "ver" (dono + compartilhados).
+      match /arquivos/{fid} {
+        allow read: if membro(c) && (resource.data.escopo == 'casa' || request.auth.token.email in resource.data.ver);
+        allow create: if membro(c) && request.resource.data.dono == request.auth.token.email
+                      && request.auth.token.email in request.resource.data.ver;
+        allow update: if membro(c) && resource.data.dono == request.auth.token.email
+                      && request.resource.data.dono == request.auth.token.email;
+        allow delete: if membro(c) && resource.data.dono == request.auth.token.email;
+
+        match /partes/{pid} {
+          allow read: if membro(c) && (get(/databases/$(database)/documents/casas/$(c)/arquivos/$(fid)).data.escopo == 'casa'
+                                    || request.auth.token.email in get(/databases/$(database)/documents/casas/$(c)/arquivos/$(fid)).data.ver);
+          allow create, update, delete: if membro(c)
+            && get(/databases/$(database)/documents/casas/$(c)/arquivos/$(fid)).data.dono == request.auth.token.email;
+        }
+      }
+    }
+
+    // TEMPORÁRIO: dados da estrutura antiga (grupos/...). Só o admin lê/apaga, para migrar para uma casa.
+    // Depois da migração, apague este bloco e publique as regras de novo.
+    match /grupos/{g}/{resto=**} {
       allow read, delete: if adm();
-    }
-
-    // Arquivos: "casa" = todos os membros veem; "priv" = só quem está na lista "ver" (dono + compartilhados).
-    function arqMeta(g, fid) {
-      return get(/databases/$(database)/documents/grupos/$(g)/arquivos/$(fid)).data;
-    }
-    function arqVe(d) {
-      return d.escopo == 'casa' || request.auth.token.email in d.ver;
-    }
-
-    match /grupos/{g}/arquivos/{fid} {
-      allow read: if ok(g) && arqVe(resource.data);
-      allow create: if ok(g) && request.resource.data.dono == request.auth.token.email
-                    && request.auth.token.email in request.resource.data.ver;
-      allow update: if ok(g) && resource.data.dono == request.auth.token.email
-                    && request.resource.data.dono == request.auth.token.email;
-      allow delete: if ok(g) && (resource.data.dono == request.auth.token.email || adm());
-    }
-    match /grupos/{g}/arquivos/{fid}/partes/{pid} {
-      allow read: if ok(g) && arqVe(arqMeta(g, fid));
-      allow create, update: if ok(g) && arqMeta(g, fid).dono == request.auth.token.email;
-      allow delete: if ok(g) && (arqMeta(g, fid).dono == request.auth.token.email || adm());
-    }
-
-    match /grupos/{g}/admin/{id} {
-      allow read: if ok(g);
-      allow write: if adm();
     }
   }
 }

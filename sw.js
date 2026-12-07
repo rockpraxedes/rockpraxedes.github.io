@@ -1,5 +1,6 @@
-﻿const V = "compras-v16";
-const SHELL = ["./", "index.html", "estilo.css", "firebase-config.js", "tema.js", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"];
+importScripts("versao.js");
+const V = "mi-v" + APP_VERSION;
+const SHELL = ["./", "index.html", "estilo.css", "firebase-config.js", "versao.js", "tema.js", "manifest.json", "icons/icon-192.png", "icons/icon-512.png", "fonts/inter-latin.woff2"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -17,4 +18,8 @@ self.addEventListener("fetch", e => {
     if (same) return net.catch(() => hit);
     return hit || net.catch(() => hit);
   }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => cs.length ? cs[0].focus() : self.clients.openWindow("./")));
 });

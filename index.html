@@ -11,11 +11,9 @@
 <meta name="apple-mobile-web-app-title" content="My Ireland">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<script src="versao.js"></script>
 <script src="tema.js"></script>
 <link rel="stylesheet" href="estilo.css">
 </head>
@@ -25,6 +23,7 @@
 <div class="mon"><button id="pv">‹</button><div class="lb" id="mlb"></div><button id="nx">›</button></div>
 </div></header>
 <main><div id="warn"></div><div id="view"></div></main>
+<footer class="rodape" id="rodape"></footer>
 <div class="tabs" id="nav"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -32,13 +31,14 @@
 <script src="firebase-config.js"></script>
 <script>
 (function(){
-var DEF={cur:"€",orcamento:{},pessoas:[{id:"p0",nome:"Glauber",pct:33.33,grupo:"",ativo:true},{id:"p1",nome:"Sergio",pct:33.33,grupo:"Couple",ativo:true},{id:"p2",nome:"Carla",pct:33.34,grupo:"Couple",ativo:true}]};
+var DEF={cur:"€",orcamento:{},pessoas:[]};
 var LEG={p0:1/3,p1:1/3,p2:1/3};
 var COLS=["#c9895a","#6f93c4","#a77aa8","#7fae8d","#c7b05a","#c26f6f","#6fb0b8","#b08a6a"];
 var CATS=[["alim","🛒","Groceries","#c9895a"],["aluguel","🏠","Rent","#6f93c4"],["contas","💡","Bills","#c7b05a"],["transp","🚌","Transport","#6fb0b8"],["saude","💊","Health","#c26f6f"],["lazer","🎉","Leisure","#a77aa8"],["assin","📺","Subscriptions","#7fae8d"],["casa","🧰","Household","#b08a6a"],["outros","📦","Other","#9a9a8a"]];
 var STORES=["Lidl","Aldi","Tesco","Dunnes","SuperValu"];
-var cfg=JSON.parse(JSON.stringify(DEF)),items=[],hist=[],notas=[],nautor="",nf="pend",ncd=false,user=null,me="",meLoaded=false,needAuth=false,denied=false,authMsg="",editId="",umePid="",acesso={},reqSent=false,ntype="aviso",npin=false,nmine=false,parts=null,fixas=[],lim=40,nlim=30,arqCasa=[],arqVer=[],arqTab="casa",uscope="casa",ushare=[],arqShare="",ubusy=false,themeOpen=false,tab="inicio",db=null,ready=false,local=false,msg="",mon=null,all=false,who="",whos=[],pamt={},pedit=false,cat="alim",fc="",q="",toastT;
+var cfg=JSON.parse(JSON.stringify(DEF)),items=[],itemsAll=[],pre=null,shownTab="inicio",popping=false,exitArm=false,catT=false,whoT=false,fxVar=false,curList=[],curAll=[],hist=[],notas=[],nautor="",nf="pend",ncd=false,user=null,me="",meLoaded=false,needAuth=false,authMsg="",editId="",umePid="",acesso={vinculos:[]},perfil=null,perfilLoaded=false,members=[],cfgLoaded=false,isAdm=false,busyCasa=false,casaMsg="",joinCode="",ntype="aviso",npin=false,nmine=false,parts=null,fixas=[],lim=40,nlim=30,arqCasa=[],arqVer=[],arqTab="casa",uscope="casa",ushare=[],arqShare="",ubusy=false,themeOpen=false,tab="inicio",db=null,ready=false,local=false,msg="",mon=null,all=false,who="",whos=[],pamt={},pedit=false,cat="alim",fc="",q="",toastT;
 var $=function(i){return document.getElementById(i)};
+$("rodape").textContent="Copyright Sergio Praxedes - My Ireland v"+(typeof APP_VERSION==="undefined"?"?":APP_VERSION);
 var FLAG='<svg class="flag" viewBox="0 0 30 20"><rect width="10" height="20" fill="#169B62"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#FF883E"/></svg>';
 function ci(c){return '<span class="ci" style="--c:'+c[3]+'">'+c[1]+'</span>'}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -54,6 +54,12 @@ function shift(d){lim=40;var p=mon.split("-"),dt=new Date(+p[0],+p[1]-1+d,1);mon
 function toast(t,act){clearTimeout(toastT);var o=document.querySelector(".toast");if(o)o.remove();var e=document.createElement("div");e.className="toast";var sp=document.createElement("span");sp.textContent=t;e.appendChild(sp);if(act){var b=document.createElement("button");b.textContent="Undo";b.onclick=function(){e.remove();act()};e.appendChild(b)}document.body.appendChild(e);toastT=setTimeout(function(){e.remove()},act?6000:2200)}
 var rqT=0;function rq(){if(rqT)return;rqT=setTimeout(function(){rqT=0;render()},40)}
 function isC(x){return x.tipo!=="acerto"}
+function involved(x){var s={};
+  if(x.tipo==="acerto"){s[gkey(norm(x.de))]=1;s[gkey(norm(x.para))]=1}
+  else{var py=pays(x);for(var a in py)s[gkey(a)]=1;var d=x.div||LEG;for(var b in d)if(d[b]>0)s[gkey(b)]=1}
+  if(x.lanc)s[gkey(x.lanc)]=1;return s}
+function visX(x){if(!me)return true;return !!involved(x)[gkey(me)]}
+function mineRows(st){if(!me)return st;var g=gkey(me);return st.filter(function(s){return s.de===g||s.para===g})}
 function inPeriod(x){if(all)return true;if(x.tipo==="acerto"&&x.mes)return x.mes===mon;return (x.data||"").slice(0,7)===mon}
 function dt(ms){return new Date(ms).toLocaleString("en-IE",{dateStyle:"short",timeStyle:"short"})}
 /* people and groups */
@@ -82,7 +88,7 @@ function oweFor(pg,v,div){var g={},net={};for(var id in div){var k=gkey(id);g[k]
   for(var k2 in net)net[k2]=Math.round(net[k2]);
   var st=settle(net);
   return st.length?st.map(function(s){return esc(gname(s.de))+' '+dev(s.de)+' <b>'+fmt(s.valor)+'</b> to '+esc(gname(s.para))}).join("<br>"):"Nobody owes anything: everyone paid their share."}
-function used(id){return items.concat(hist,notas).some(function(x){if(x.tipo==="nota")return x.autor===id;return x.tipo==="acerto"?(norm(x.de)===id||norm(x.para)===id):(payer(x)===id||pays(x)[id]!=null||(x.div||LEG)[id]!=null)})}
+function used(id){return itemsAll.concat(hist,notas).some(function(x){if(x.tipo==="nota")return x.autor===id;return x.tipo==="acerto"?(norm(x.de)===id||norm(x.para)===id):(payer(x)===id||pays(x)[id]!=null||(x.div||LEG)[id]!=null)})}
 function loadCfg(c){var b=JSON.parse(JSON.stringify(DEF));
   if(c.pessoas&&c.pessoas.length)b.pessoas=c.pessoas.map(function(p){return{id:p.id,nome:p.nome||"?",pct:+p.pct||0,grupo:p.grupo||"",pag:p.pag||"",ativo:p.ativo!==false}});
   else if(c.names)b.pessoas.forEach(function(p,i){if(c.names[i])p.nome=c.names[i]});
@@ -90,9 +96,9 @@ function loadCfg(c){var b=JSON.parse(JSON.stringify(DEF));
 
 function desc(x){if(x.tipo==="acerto")return gname(gkey(norm(x.de)))+" → "+gname(gkey(norm(x.para)))+" "+fmt(x.valor);return fmt(x.valor)+" · "+(x.local||"no location")+" · "+catOf(x.cat)[2]+" · paid by "+payName(x)}
 function descAny(x){return x.tipo==="nota"?String(x.texto||"").slice(0,80)+(x.data?" · "+x.data:""):desc(x)}
-function logAct(a,d){if(!db||!user)return;try{db.logs.add({quando:Date.now(),uid:user.uid,email:user.email||"",pid:me||"",nome:P(me)?P(me).nome:(user.displayName||""),acao:a,detalhe:d||""}).catch(function(){})}catch(e){}}
-function mapPidOf(){var m="";if(user)(acesso.vinculos||[]).forEach(function(v){if(v.email===(user.email||"").toLowerCase())m=v.pid});return m}
-function setMeVar(){var first=!me,n=mapPidOf()||umePid;me=n||"";if(me&&first){setWho(gkey(me));nautor=me}}
+function logAct(a,d){if(!db||!user||!db.root)return;try{db.collection("logs").add({quando:Date.now(),uid:user.uid,email:user.email||"",pid:me||"",nome:P(me)?P(me).nome:(user.displayName||""),acao:a,detalhe:d||""}).catch(function(){})}catch(e){}}
+function setMeVar(){var first=!me;me=umePid||"";if(me&&first){if(cfgLoaded)setWho(gkey(me));nautor=me}}
+
 function editDiv(){var e=editId&&items.filter(function(i){return i.id===editId})[0];return e?(e.div||LEG):snapDiv()}
 function saveEdit(id,u){var x=items.filter(function(i){return i.id===id})[0];if(!x)return;
   logAct("compra_editada",desc(x)+" → "+desc(Object.assign({},x,u)));
@@ -117,18 +123,19 @@ function dim(y,m){return new Date(y,m,0).getDate()}
 function ord(n){var s=["th","st","nd","rd"],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])}
 function dueOf(f,mk){var p=mk.split("-"),d=Math.min(+f.dia||1,dim(+p[0],+p[1]));return mk+"-"+pad(d)}
 function fixaSt(f){var td=today(),mk=td.slice(0,7);
-  if(items.some(function(x){return x.fixa===f.id&&(x.data||"").slice(0,7)===mk}))return{k:"ok",t:"✅ added this month",dd:999};
+  if(itemsAll.some(function(x){return x.fixa===f.id&&(x.data||"").slice(0,7)===mk}))return{k:"ok",t:"✅ added this month",dd:999};
   var du=dueOf(f,mk),dd=Math.round((new Date(du+"T12:00:00")-new Date(td+"T12:00:00"))/864e5);
   if(dd<0)return{k:"late",t:"⚠️ overdue ("+(-dd)+(dd===-1?" day)":" days)"),dd:dd};
   if(dd===0)return{k:"soon",t:"due today",dd:dd};
   return{k:dd<=7?"soon":"wait",t:"due in "+dd+(dd===1?" day":" days")+" (the "+ord(+du.slice(8))+")",dd:dd};
 }
 function lancarFixa(id){var f=fixas.filter(function(x){return x.id===id})[0];if(!f)return;
+  var val=f.valor;if(f.var){var a0=prompt("Amount for "+f.nome+" this month ("+cfg.cur+")",(f.valor/100).toFixed(2));if(a0===null)return;val=toCents(a0);if(val<=0)return}
   var td=today(),du=dueOf(f,td.slice(0,7)),sp=parts;parts=null;var dv=snapDiv();parts=sp;
-  save({tipo:"compra",pid:f.pid,valor:f.valor,data:du<=td?du:td,cat:f.cat||"contas",local:f.nome,itens:"Recurring bill",div:dv,lanc:me||"",fixa:f.id,criado:Date.now()},"Bill added ✅")}
+  save({tipo:"compra",pid:f.pid,valor:val,data:du<=td?du:td,cat:f.cat||"contas",local:f.nome,itens:"Recurring bill",div:dv,lanc:me||"",fixa:f.id,criado:Date.now()},"Bill added ✅");if(f.var&&db&&val!==f.valor)db.collection("fixas").doc(id).update({valor:val}).catch(function(){})}
 function addFixa(){var nome=$("fx_n").value.trim(),val=toCents($("fx_v").value),dia=parseInt($("fx_d").value,10);
   if(!nome||val<=0||!(dia>=1&&dia<=31)){msg="Enter a name, amount and day of the month (1 to 31).";render();return}
-  var d={nome:nome,valor:val,dia:dia,pid:$("fx_p").value,cat:$("fx_c").value,criado:Date.now()};msg="";
+  var d={nome:nome,valor:val,dia:dia,pid:$("fx_p").value,cat:$("fx_c").value,criado:Date.now()};if(fxVar)d.var=true;fxVar=false;msg="";
   logAct("fixa_criada",nome+" · "+fmt(val)+" · day "+dia);
   if(db){db.collection("fixas").add(d).then(function(){toast("Recurring bill saved ✅")}).catch(function(){msg="You don't have permission.";render()})}
   else{fixas.push(Object.assign({id:"f"+Date.now()},d));toast("Recurring bill saved ✅");render()}}
@@ -141,7 +148,7 @@ function arqAll(){var m={};arqCasa.concat(arqVer).forEach(function(a){m[a.id]=a}
 function fmtSize(b){return b<1024?b+" B":b<1048576?(b/1024).toFixed(0)+" KB":(b/1048576).toFixed(1)+" MB"}
 function fIcon(a){var t=a.tipo||"";return /^image\//.test(t)?"🖼️":/pdf/.test(t)?"📕":/sheet|excel|csv/.test(t)?"📊":/word|document|text/.test(t)?"📄":"📎"}
 function fcat(k){for(var i=0;i<FCATS.length;i++)if(FCATS[i][0]===k)return FCATS[i][1];return "Document"}
-function shareTargets(){return (acesso.vinculos||[]).filter(function(v){return v.email!==myEmail()}).map(function(v){return{email:v.email,nome:(P(v.pid)||{}).nome||v.email}})}
+function shareTargets(){return (acesso.vinculos||[]).filter(function(v){return v.email!==myEmail()}).map(function(v){return{email:v.email,nome:(P(v.pid)||{}).nome||v.nome||v.email}})}
 function b64of(blob){return new Promise(function(ok,err){var r=new FileReader();r.onload=function(){var x=String(r.result);ok(x.slice(x.indexOf(",")+1))};r.onerror=function(){err(r.error)};r.readAsDataURL(blob)})}
 function shrink(file){return new Promise(function(res){
   if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size<350000)return res(file);
@@ -188,7 +195,7 @@ function viewArq(){
   all2.forEach(function(a){if(a.escopo==="casa")cnt.casa++;else if(a.dono===em)cnt.meus++;else cnt.comigo++});
   var h='<div class="chips" style="margin-bottom:12px">'+[["casa","🏠 Household"],["meus","🔒 Mine"],["comigo","🤝 Shared with me"]].map(function(t){return '<button class="chip'+(arqTab===t[0]?" on":"")+'" data-at="'+t[0]+'">'+t[1]+' ('+cnt[t[0]]+')</button>'}).join("")+'</div>';
   h+='<div class="card"><b>⬆️ Upload a file</b><input type="file" id="u_f" style="margin-top:10px"><label>Name (optional)</label><input id="u_n" placeholder="e.g. Tenancy agreement"><label>Type</label><select id="u_c">'+FCATS.map(function(c){return '<option value="'+c[0]+'">'+c[1]+'</option>'}).join("")+'</select><label>Who can see it</label><div class="chips"><button class="chip'+(uscope==="casa"?" on":"")+'" data-us="casa">🏠 Household (everyone)</button><button class="chip'+(uscope==="priv"?" on":"")+'" data-us="priv">🔒 Only me / choose</button></div>'+
-   '<div id="u_sh" style="display:'+(uscope==="priv"?"block":"none")+'"><div class="mut" style="margin-top:8px">Also share with:</div><div class="chips" style="margin-top:6px">'+(tg.length?tg.map(function(t){return '<button class="chip'+(ushare.indexOf(t.email)>-1?" on":"")+'" data-ush="'+esc(t.email)+'">'+esc(t.nome)+'</button>'}).join(""):'<span class="mut">Nobody available: the admin needs to approve email addresses first.</span>')+'</div></div>'+
+   '<div id="u_sh" style="display:'+(uscope==="priv"?"block":"none")+'"><div class="mut" style="margin-top:8px">Also share with:</div><div class="chips" style="margin-top:6px">'+(tg.length?tg.map(function(t){return '<button class="chip'+(ushare.indexOf(t.email)>-1?" on":"")+'" data-ush="'+esc(t.email)+'">'+esc(t.nome)+'</button>'}).join(""):'<span class="mut">Nobody else is in this house yet.</span>')+'</div></div>'+
    '<div class="mut" id="u_p" style="margin-top:8px"></div><button class="btn" id="u_s">Upload</button><div class="mut" style="margin-top:8px">Up to 6 MB per file. Photos are shrunk automatically.</div></div>';
   var list=all2.filter(function(a){return arqTab==="casa"?a.escopo==="casa":arqTab==="meus"?(a.escopo!=="casa"&&a.dono===em):(a.escopo!=="casa"&&a.dono!==em)}).sort(function(a,b){return (b.criado||0)-(a.criado||0)});
   if(!list.length)h+='<div class="card empty">Nothing here yet.</div>';
@@ -203,26 +210,28 @@ function viewArq(){
 function viewFixas(){
   var l=fixas.slice().sort(function(a,b){return (+a.dia||0)-(+b.dia||0)}),h='<div class="mut intro">Rent, electricity, internet… Set them up once and the app reminds you every month so you can add them with one tap.</div>';
   if(!l.length)h+='<div class="card empty">No recurring bills yet.</div>';
-  else h+='<div class="lst">'+l.map(function(f){var s2=fixaSt(f),c=catOf(f.cat);return '<div class="rw it"><div class="rw-m">'+ci(c)+'<div class="rw-t"><div class="hd">'+esc(f.nome)+'</div><div class="mut">Due on the '+ord(+f.dia)+' · '+esc(gname(gkey(f.pid)))+' · '+s2.t+'</div></div><div class="amt">'+fmt(f.valor)+'</div></div><div class="det"><div class="row">'+(s2.k==="ok"?"":'<button class="sm go" data-fl="'+esc(f.id)+'">Add now</button>')+'<button class="sm" data-fr="'+esc(f.id)+'">Remove</button></div></div></div>'}).join("")+'</div>';
-  h+='<div class="dh">New recurring bill</div><div class="card"><input id="fx_n" placeholder="Name (e.g. Rent, Internet)"><div class="row" style="margin-top:8px"><input id="fx_v" inputmode="decimal" placeholder="Amount ('+esc(cfg.cur)+')"><input id="fx_d" type="number" min="1" max="31" placeholder="Day of the month"></div><div class="row" style="margin-top:8px"><select id="fx_p">'+groups(true).map(function(k){return '<option value="'+esc(gfirst(k))+'">Paid by: '+esc(gname(k))+'</option>'}).join("")+'</select><select id="fx_c">'+CATS.map(function(c){return '<option value="'+c[0]+'"'+(c[0]==="contas"?" selected":"")+'>'+c[2]+'</option>'}).join("")+'</select></div><button class="btn" id="fx_add">Save</button></div>';
+  else h+='<div class="lst">'+l.map(function(f){var s2=fixaSt(f),c=catOf(f.cat);return '<div class="rw it"><div class="rw-m">'+ci(c)+'<div class="rw-t"><div class="hd">'+esc(f.nome)+(f.var?' <span class="tg">varies</span>':'')+'</div><div class="mut">Due on the '+ord(+f.dia)+' · '+esc(gname(gkey(f.pid)))+' · '+s2.t+'</div></div><div class="amt">'+fmt(f.valor)+'</div></div><div class="det"><div class="row">'+(s2.k==="ok"?"":'<button class="sm go" data-fl="'+esc(f.id)+'">Add now</button>')+'<button class="sm" data-fr="'+esc(f.id)+'">Remove</button></div></div></div>'}).join("")+'</div>';
+  h+='<div class="dh">New recurring bill</div><div class="card"><input id="fx_n" placeholder="Name (e.g. Rent, Internet)"><div class="row" style="margin-top:8px"><input id="fx_v" inputmode="decimal" placeholder="Amount ('+esc(cfg.cur)+')"><input id="fx_d" type="number" min="1" max="31" placeholder="Day of the month"></div><div class="row" style="margin-top:8px"><select id="fx_p">'+groups(true).map(function(k){return '<option value="'+esc(gfirst(k))+'">Paid by: '+esc(gname(k))+'</option>'}).join("")+'</select><select id="fx_c">'+CATS.map(function(c){return '<option value="'+c[0]+'"'+(c[0]==="contas"?" selected":"")+'>'+c[2]+'</option>'}).join("")+'</select></div><div class="chips" style="margin-top:8px"><button type="button" class="chip'+(fxVar?" on":"")+'" id="fx_vb">↕ Amount changes every month</button></div><button class="btn" id="fx_add">Save</button></div>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 function save(data,ok){
   logAct(data.tipo==="acerto"?"acerto_pago":"compra_nova",desc(data));
   if(db){return db.collection("lancamentos").add(data).then(function(ref){if(ok)toast(ok,function(){undoAdd(ref.id,data)})}).catch(function(e){msg="Couldn't save: "+(e&&e.message||e);render()})}
-  var nid="l"+Date.now();items.unshift(Object.assign({id:nid},data));if(ok)toast(ok,function(){undoAdd(nid,data)});render();return Promise.resolve();
+  var nid="l"+Date.now();itemsAll.unshift(Object.assign({id:nid},data));if(ok)toast(ok,function(){undoAdd(nid,data)});render();return Promise.resolve();
 }
 function remove(id){
-  var x=items.filter(function(i){return i.id===id})[0];if(!x||!confirm("Delete this? It will be kept in the Bin."))return;logAct(isC(x)?"apagou_compra":"desfez_acerto",desc(x));
+  var x=items.filter(function(i){return i.id===id})[0];if(!x)return;logAct(isC(x)?"apagou_compra":"desfez_acerto",desc(x));
   var rec=Object.assign({},x);delete rec.id;rec.apagadoEm=Date.now();rec.apagadoPor=me||"";
-  if(db){db.collection("historico").add(rec).then(function(){return db.collection("lancamentos").doc(id).delete()}).then(function(){toast("Deleted (kept in the Bin)")}).catch(function(){msg="You don't have permission to delete.";render()})}
-  else{items=items.filter(function(i){return i.id!==id});rec.id="h"+Date.now();hist.unshift(rec);render()}
+  if(db){db.collection("historico").add(rec).then(function(r2){return db.collection("lancamentos").doc(id).delete().then(function(){toast("Deleted · kept in the Bin",function(){undoDel("lancamentos",rec,r2.id)})})}).catch(function(){msg="You don't have permission to delete.";render()})}
+  else{itemsAll=itemsAll.filter(function(i){return i.id!==id});rec.id="h"+Date.now();hist.unshift(rec);render()}
 }
+function undoDel(col,rec,hid){var back=Object.assign({},rec);delete back.apagadoEm;delete back.apagadoPor;logAct("restaurou",descAny(back));
+  db.collection(col).add(back).then(function(){return db.collection("historico").doc(hid).delete()}).then(function(){toast("Restored ♻️")}).catch(function(){msg="You don't have permission to restore.";render()})}
 function restore(id){
   var x=hist.filter(function(i){return i.id===id})[0];if(!x)return;logAct("restaurou",descAny(x));
   var rec=Object.assign({},x);delete rec.id;delete rec.apagadoEm;delete rec.apagadoPor;
   if(db){db.collection(x.tipo==="nota"?"notas":"lancamentos").add(rec).then(function(){return db.collection("historico").doc(id).delete()}).then(function(){toast("Restored ♻️")}).catch(function(){msg="You don't have permission to restore.";render()})}
-  else{hist=hist.filter(function(i){return i.id!==id});rec.id="l"+Date.now();(x.tipo==="nota"?notas:items).unshift(rec);toast("Restored ♻️");render()}
+  else{hist=hist.filter(function(i){return i.id!==id});rec.id="l"+Date.now();(x.tipo==="nota"?notas:itemsAll).unshift(rec);toast("Restored ♻️");render()}
 }
 function saveCfg(){pmap=null;logAct("config",cfg.pessoas.map(function(p){return p.nome+" "+pctf(p.pct)+"%"+(p.ativo===false?" (archived)":"")}).join(", ")+" · "+cfg.cur);if(db){db.doc("config/main").set(cfg).catch(function(){msg="You don't have permission to save the settings.";render()})}}
 
@@ -249,7 +258,7 @@ function seg(cur){return '<div class="seg"><button data-go="lista" class="'+(cur
 function catRow(){var c=catOf(cat);return ci(c)+'<span class="sr-t">'+esc(c[2])+'</span><span class="chev">›</span>'}
 function pickCat(){
   var h='<div class="hd" style="font-size:17px;margin:0 2px 10px">Category</div><div class="lst">'+CATS.map(function(c){return '<button class="mrow" data-pc="'+c[0]+'">'+ci(c)+'<span class="mi-t"><b>'+esc(c[2])+'</b></span>'+(cat===c[0]?'<span class="tick">✓</span>':'')+'</button>'}).join("")+'</div>';
-  openSheet(h,function(o){Array.prototype.forEach.call(o.querySelectorAll("[data-pc]"),function(b){b.onclick=function(){cat=b.getAttribute("data-pc");closeSheet();var cp=$("cat_pick");if(cp)cp.innerHTML=catRow()}})});
+  openSheet(h,function(o){Array.prototype.forEach.call(o.querySelectorAll("[data-pc]"),function(b){b.onclick=function(){cat=b.getAttribute("data-pc");catT=true;closeSheet();var cp=$("cat_pick");if(cp)cp.innerHTML=catRow()}})});
 }
 function defPays(val){
   var d=editDiv(),g={};for(var id in d){var k=gkey(id);g[k]=(g[k]||0)+d[id]}
@@ -274,11 +283,11 @@ function viewNova(){
   var wb=gs.map(function(k){return '<button type="button" data-who="'+esc(k)+'" class="'+(whos.indexOf(k)>-1?"on":"")+'">'+av(gfirst(k))+'<small>'+esc(gname(k))+'</small></button>'}).join("");
   var sb=topLocs().map(function(s){return '<button class="chip sm2" data-st="'+s+'">'+s+'</button>'}).join("");
   var allOn=gs.length>1&&whos.length===gs.length;
-  return '<div class="card">'+(ed?'<div class="top" style="margin-bottom:4px"><span class="badge">Editing</span><button class="sm" id="f_c">Cancel</button></div>':'')+'<div class="amt-in"><span>'+esc(cfg.cur)+'</span><input id="f_v" inputmode="decimal" placeholder="0.00" value="'+(ed?esc((ed.valor/100).toFixed(2)):"")+'"></div>'+
+  return '<div class="card">'+(ed?'<div class="top" style="margin-bottom:4px"><span class="badge">Editing</span><button class="sm" id="f_c">Cancel</button></div>':'')+'<div class="amt-in"><span>'+esc(cfg.cur)+'</span><input id="f_v" inputmode="decimal" placeholder="0.00" value="'+(ed?esc((ed.valor/100).toFixed(2)):pre?esc((pre.valor/100).toFixed(2)):"")+'"></div>'+
   '<label style="margin-top:6px">Who paid</label><div class="who">'+wb+'</div>'+(gs.length>1?'<div class="chips" style="margin-top:8px"><button type="button" class="chip'+(allOn?" on":"")+'" id="w_all">Everyone paid (already split)</button></div>':'')+'<div class="mut hint">Tap more than one person if the bill was already split when you paid.</div><div id="pay_box">'+payBoxHtml()+'</div>'+(ed?'':ptHtml)+
   '<label>Category</label><button class="selrow" id="cat_pick" type="button">'+catRow()+'</button>'+
-  '<label>Place</label><input id="f_l" list="dl" placeholder="e.g. Lidl, Tesco, Electric Ireland" value="'+(ed?esc(ed.local||""):"")+'"><datalist id="dl">'+dl+'</datalist><div class="chips" style="margin-top:6px">'+sb+'</div>'+
-  '<label>What was bought</label><textarea id="f_i" rows="3" placeholder="Meat, rice, vegetables">'+(ed?esc(ed.itens||""):"")+'</textarea>'+'<label>Date</label><input id="f_d" type="date" value="'+(ed?esc(ed.data||today()):today())+'">'+
+  '<label>Place</label><input id="f_l" list="dl" placeholder="e.g. Lidl, Tesco, Electric Ireland" value="'+(ed?esc(ed.local||""):pre?esc(pre.local):"")+'"><datalist id="dl">'+dl+'</datalist><div class="chips" style="margin-top:6px">'+sb+'</div>'+
+  '<label>What was bought</label><textarea id="f_i" rows="3" placeholder="Meat, rice, vegetables">'+(ed?esc(ed.itens||""):pre?esc(pre.itens):"")+'</textarea>'+'<label>Date</label><input id="f_d" type="date" value="'+(ed?esc(ed.data||today()):today())+'">'+
   '<div class="owe" id="prev">Enter the amount to see the split.</div>'+
   '<button class="btn" id="f_s">'+(ed?"Save changes":"Save")+'</button></div>'+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
@@ -287,6 +296,45 @@ function avs(id){return av(id).replace('class="av"','class="av mini"')}
 function closeSheet(){var s=document.querySelector(".sov");if(s)s.remove();document.body.style.overflow=""}
 function openSheet(html,bind){closeSheet();var o=document.createElement("div");o.className="sov";o.innerHTML='<div class="sheet"><div class="grab"></div>'+html+'</div>';document.body.appendChild(o);document.body.style.overflow="hidden";o.onclick=function(e){if(e.target===o)closeSheet()};if(bind)bind(o);return o}
 function startEdit(id){var x=items.filter(function(i){return i.id===id})[0];if(!x)return;editId=x.id;var g=paysG(x),ks=Object.keys(g).sort(function(a,b){return g[b]-g[a]});whos=ks.slice();who=ks[0];pamt={};ks.forEach(function(k){pamt[k]=g[k]});pedit=ks.length>1;cat=x.cat||"alim";tab="nova";msg="";render();window.scrollTo(0,0)}
+function repeatItem(id){var x=items.filter(function(i){return i.id===id})[0];if(!x)return;
+  var ks=payKeys(x);whos=ks.slice();who=ks[0];pamt={};pedit=false;cat=x.cat||"alim";
+  var d=x.div||LEG,ids=Object.keys(d).filter(function(k){return d[k]>0&&P(k)&&P(k).ativo!==false}),act=cfg.pessoas.filter(function(p){return p.ativo!==false}).map(function(p){return p.id});
+  parts=ids.length&&ids.length<act.length?ids:null;
+  pre={local:x.local||"",itens:x.itens||"",valor:x.valor};editId="";tab="nova";msg="";render();window.scrollTo(0,0)}
+function emailsFor(x){var s=involved(x),out=[myEmail()];(acesso.vinculos||[]).forEach(function(v){if(s[gkey(v.pid)]&&out.indexOf(v.email)<0)out.push(v.email)});return out}
+function pickReceipt(id){var x=itemsAll.filter(function(i){return i.id===id})[0];if(!x||!db)return;
+  var inp=document.createElement("input");inp.type="file";inp.accept="image/*,application/pdf";
+  inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f)return;toast("Uploading receipt…");
+    shrink(f).then(function(blob){if(blob.size>6*1048576)throw new Error("File too large (6 MB maximum).");
+      var tipo=blob.type||f.type||"application/octet-stream";
+      return b64of(blob).then(function(b64){
+        var CH=600000,n=Math.ceil(b64.length/CH)||1,ref=db.collection("arquivos").doc(),ext=tipo==="application/pdf"?".pdf":tipo==="image/png"?".png":".jpg";
+        var meta={nome:"Receipt · "+(x.local||catOf(x.cat)[2])+" · "+br(x.data)+ext,tipo:tipo,tam:blob.size,n:n,cat:"recibo",escopo:"priv",ver:emailsFor(x),dono:myEmail(),donoPid:me||"",criado:Date.now()};
+        var i=0;function next(){if(i>=n)return Promise.resolve();var k=i++;return ref.collection("partes").doc(String(k).padStart(4,"0")).set({i:k,d:b64.slice(k*CH,(k+1)*CH)}).then(next)}
+        return ref.set(meta).then(next).then(function(){return db.collection("lancamentos").doc(id).update({recibo:ref.id})}).then(function(){logAct("arquivo_enviado","receipt · "+meta.nome);toast("Receipt attached ✅")}).catch(function(e){return cleanArq(ref).then(function(){throw e})});
+      })}).catch(function(e){msg="Upload failed: "+(e&&e.message||e);render()})};
+  inp.click()}
+function shareSummary(){
+  var cs=curList.filter(isC),tot=cs.reduce(function(s,x){return s+x.valor},0),bycat={},paid={};
+  cs.forEach(function(x){var c=x.cat||"outros";bycat[c]=(bycat[c]||0)+x.valor;var pg=paysG(x);for(var k in pg)paid[k]=(paid[k]||0)+pg[k]});
+  var t="🇮🇪 My Ireland · "+(all?"All months":mlabel(mon))+"\nTotal: "+fmt(tot)+" · "+cs.length+(cs.length===1?" expense":" expenses");
+  var ck=Object.keys(bycat).sort(function(a,b){return bycat[b]-bycat[a]}).slice(0,4);
+  if(ck.length)t+="\n\nTop categories"+ck.map(function(k){return "\n• "+catOf(k)[2]+": "+fmt(bycat[k])}).join("");
+  var pk=Object.keys(paid).sort(function(a,b){return paid[b]-paid[a]});
+  if(pk.length)t+="\n\nWho paid"+pk.map(function(k){return "\n• "+gname(k)+": "+fmt(paid[k])}).join("");
+  var st=mineRows(settle(balances(curAll)));
+  if(st.length)t+="\n\nTo settle"+st.map(function(x){return "\n• "+gname(x.de)+" → "+gname(x.para)+": "+fmt(x.valor)}).join("");
+  if(navigator.share){navigator.share({text:t}).catch(function(){})}else window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank")}
+function remOn(){try{return "Notification" in window&&Notification.permission==="granted"&&localStorage.getItem("mi:rem")==="1"}catch(e){return false}}
+function remRow(){if(!("Notification" in window))return "";return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Reminders</div><div class="mut">A notification for notices due today or tomorrow when you open the app</div></div><button class="sm'+(remOn()?" go":"")+'" id="rem_t">'+(remOn()?"On":"Turn on")+'</button></div></div>'}
+function toggleRem(){
+  if(remOn()){try{localStorage.setItem("mi:rem","0")}catch(e){}render();return}
+  Notification.requestPermission().then(function(p){if(p==="granted"){try{localStorage.setItem("mi:rem","1");localStorage.removeItem("mi:remday")}catch(e){}toast("Reminders on ✅");checkRem()}else toast("Notifications are blocked in your browser settings");render()})}
+function checkRem(){try{if(!remOn())return;var td=today();if(localStorage.getItem("mi:remday")===td)return;
+  var l=notas.filter(function(n){return !n.feito&&!n.lista&&n.data&&visNote(n)&&n.data<=addDays(1)}).sort(function(a,b){return a.data.localeCompare(b.data)});if(!l.length)return;
+  localStorage.setItem("mi:remday",td);
+  var body=l.slice(0,4).map(function(n){var d=daysTo(n.data);return (d<0?"Overdue: ":d===0?"Today: ":"Tomorrow: ")+String(n.texto).slice(0,50)}).join("\n"),o={body:body,icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:"mi-rem"},ttl="My Ireland · "+l.length+(l.length===1?" notice":" notices");
+  if(navigator.serviceWorker&&navigator.serviceWorker.ready)navigator.serviceWorker.ready.then(function(rg){rg.showNotification(ttl,o)}).catch(function(){});else new Notification(ttl,o)}catch(e){}}
 function longDate(d){return d?new Date(d+"T12:00:00").toLocaleDateString("en-IE",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):"—"}
 function sheetItem(id){
   var x=items.filter(function(i){return i.id===id})[0];if(!x)return;
@@ -304,8 +352,8 @@ function sheetItem(id){
   h+='<div class="dh" style="margin-top:4px">Split</div><div class="lst">'+ks.map(function(k){var sh=Math.round(x.valor*(g[k]||0)),pd=pg[k]||0,net=pd-sh;return '<div class="rw"><div class="rw-m">'+av(gfirst(k))+'<div class="rw-t"><div class="hd">'+esc(gname(k))+'</div><div class="mut">'+pctf((g[k]||0)*100)+'% of the bill · paid '+fmt(pd)+'</div></div><div style="text-align:right"><div class="amt">'+fmt(sh)+'</div>'+(net<-1?'<div class="mut neg">owes '+fmt(-net)+'</div>':net>1?'<div class="mut pos">gets back '+fmt(net)+'</div>':'<div class="mut">settled</div>')+'</div></div></div>'}).join("")+'</div>';
   h+='<div class="owe" style="margin:-4px 0 12px">'+oweFor(pg,x.valor,d)+'</div>';
   h+='<div class="kvs"><div><span>Date</span><b>'+esc(longDate(x.data))+'</b></div><div><span>Added by</span><b>'+esc(x.lanc&&P(x.lanc)?P(x.lanc).nome:"not recorded")+'</b></div>'+(x.criado?'<div><span>Recorded on</span><b>'+esc(dt(x.criado))+'</b></div>':'')+'</div>';
-  h+='<div class="row"><button class="sm go" data-x="ed">Edit</button><button class="sm" data-x="del">Delete</button></div>';
-  openSheet(h,function(o){o.querySelector('[data-x="ed"]').onclick=function(){closeSheet();startEdit(id)};o.querySelector('[data-x="del"]').onclick=function(){closeSheet();remove(id)}});
+  h+='<div class="row"><button class="sm go" data-x="ed">Edit</button><button class="sm" data-x="rp">🔁 Repeat</button>'+(db&&user?'<button class="sm" data-x="rc">'+(x.recibo?"🧾 Receipt":"📎 Receipt")+'</button>':'')+'<button class="sm" data-x="del">Delete</button></div>';
+  openSheet(h,function(o){o.querySelector('[data-x="ed"]').onclick=function(){closeSheet();startEdit(id)};o.querySelector('[data-x="rp"]').onclick=function(){closeSheet();repeatItem(id)};var rcb=o.querySelector('[data-x="rc"]');if(rcb)rcb.onclick=function(){closeSheet();if(x.recibo)openArq(x.recibo);else pickReceipt(id)};o.querySelector('[data-x="del"]').onclick=function(){closeSheet();remove(id)}});
 }
 function noteLab(n){return n.lista?(n.feito?"Back on the list":"Mark as bought"):(n.feito?"Reopen":"Mark as done")}
 function sheetNota(id){
@@ -353,9 +401,9 @@ function sheetSaldos(){
     if(x.tipo==="acerto"){var a=gkey(norm(x.de)),b=gkey(norm(x.para));acr[a]=(acr[a]||0)+x.valor;acr[b]=(acr[b]||0)-x.valor;return}
     var pg=paysG(x);for(var pk in pg)paid[pk]=(paid[pk]||0)+pg[pk];var d=x.div||LEG;for(var i in d){var k=gkey(i);part[k]=(part[k]||0)+x.valor*d[i]}
   });
-  var keys=groups(true);[paid,part,acr].forEach(function(o){for(var k in o)if(keys.indexOf(k)<0)keys.push(k)});
-  var net=balances(items),st=settle(net);
-  var h='<div class="sh-h"><span class="ci xl" style="--c:var(--ac)">⚖️</span><div><div class="mut">How we got to the settle-up amounts</div><div class="hd" style="font-size:17px">Calculation across all expenses</div></div></div>';
+  var keys=groups(true);[paid,part,acr].forEach(function(o){for(var k in o)if(keys.indexOf(k)<0)keys.push(k)});if(me)keys=[gkey(me)];
+  var net=balances(itemsAll),st=mineRows(settle(net));
+  var h='<div class="sh-h"><span class="ci xl" style="--c:var(--ac)">⚖️</span><div><div class="mut">How we got to the settle-up amounts</div><div class="hd" style="font-size:17px">Calculation for your expenses</div></div></div>';
   h+='<div class="mut intro">Balance = what the person paid − their share of the expenses + settlements already made. Negative means they owe; positive means they get money back.</div>';
   h+='<div class="lst">'+keys.map(function(k){var s=Math.round(net[k]||0);return '<div class="rw"><div class="rw-m">'+av(gfirst(k))+'<div class="rw-t"><div class="hd">'+esc(gname(k))+'</div><div class="mut">Paid '+fmt(paid[k]||0)+' · Share '+fmt(Math.round(part[k]||0))+(acr[k]?' · Settled '+(acr[k]>0?"+":"−")+fmt(Math.abs(acr[k])):'')+'</div></div><div class="amt '+(s<-1?"neg":s>1?"pos":"")+'">'+(s>0?"+":s<0?"−":"")+fmt(Math.abs(s))+'</div></div></div>'}).join("")+'</div>';
   h+='<div class="dh">To be all square</div>';
@@ -383,12 +431,16 @@ function viewLista(list){
   return h+out+more;
 }
 function catOf(k){for(var i=0;i<CATS.length;i++)if(CATS[i][0]===k)return CATS[i];return CATS[8]}
-function viewDiv(list){
-  var cs=list.filter(isC),net=balances(list),st=settle(net),paid={},part={},bycat={},tot=0,max=1;
+function viewDiv(list,listAll){curList=list;curAll=listAll||list;
+  var cs=list.filter(isC),net=balances(listAll||list),st=mineRows(settle(net)),paid={},part={},bycat={},tot=0,max=1;
   cs.forEach(function(x){var pg=paysG(x);for(var pk in pg)paid[pk]=(paid[pk]||0)+pg[pk];tot+=x.valor;var d=x.div||LEG;for(var id in d){var k=gkey(id);part[k]=(part[k]||0)+x.valor*d[id]}var c=x.cat||"outros";bycat[c]=(bycat[c]||0)+x.valor});
   var keys=groups(true);[paid,part].forEach(function(o){for(var k in o)if(keys.indexOf(k)<0)keys.push(k)});
   keys.forEach(function(k){if((paid[k]||0)>max)max=paid[k]});
   var h=seg("div")+stats(list);
+  if(!all){var mkeys=[],mp=mon.split("-");for(var i2=5;i2>=0;i2--){var d0=new Date(+mp[0],+mp[1]-1-i2,1);mkeys.push(d0.getFullYear()+"-"+pad(d0.getMonth()+1))}
+    var mv=mkeys.map(function(k){var s2=0;items.forEach(function(x){if(isC(x)&&(x.data||"").slice(0,7)===k)s2+=x.valor});return s2}),mmax=Math.max.apply(null,mv.concat([1]));
+    h+='<div class="card"><div class="top"><span class="mut">Last 6 months</span><button class="sm" data-sum="1">📤 Share summary</button></div><div class="chart">'+mkeys.map(function(k,i){var q3=k.split("-");return '<div'+(i===5?' class="cur"':'')+'><b>'+(mv[i]?Math.round(mv[i]/100):"")+'</b><i style="height:'+Math.max(3,Math.round(mv[i]/mmax*80))+'%"></i>'+new Date(+q3[0],+q3[1]-1,1).toLocaleDateString("en-IE",{month:"short"})+'</div>'}).join("")+'</div></div>'}
+  else h+='<div class="row" style="margin-bottom:8px"><button class="sm" data-sum="1">📤 Share summary</button></div>';
   if(!all){var p=mon.split("-"),pm=new Date(+p[0],+p[1]-2,1),pk2=pm.getFullYear()+"-"+pad(pm.getMonth()+1),pt=0;
     items.forEach(function(x){if(isC(x)&&(x.data||"").slice(0,7)===pk2)pt+=x.valor});
     if(pt>0){var d2=Math.round((tot-pt)/pt*100);h+='<div class="mut" style="margin:-4px 4px 12px">'+(d2>=0?"▲ ":"▼ ")+Math.abs(d2)+'% vs last month ('+fmt(pt)+')</div>'}}
@@ -406,7 +458,7 @@ function viewDiv(list){
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 function viewHist(){
-  var l=hist.slice().sort(function(a,b){return (b.apagadoEm||0)-(a.apagadoEm||0)});
+  var l=hist.filter(visH).sort(function(a,b){return (b.apagadoEm||0)-(a.apagadoEm||0)});
   var h='<div class="mut" style="margin:0 4px 10px">Anything you delete is kept here. You can restore it.</div>';
   if(!l.length)return h+'<div class="card empty">Nothing has been deleted yet.</div>';
   return h+l.map(function(x){
@@ -432,13 +484,13 @@ function viewPessoas(){
 }
 function viewConta(){
   var act=cfg.pessoas.filter(function(p){return p.ativo!==false}),h='';
-  if(db&&user)h+='<div class="lst"><div class="rw"><div class="rw-m"><div class="rw-t"><div class="mut">Signed in as</div><div class="hd">'+esc(user.email||"")+'</div></div><button class="sm" id="g_out2">Sign out</button></div></div><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">You are</div></div><select id="me_sel" class="mini"'+(mapPidOf()?' disabled':'')+'>'+act.map(function(p){return '<option value="'+esc(p.id)+'"'+(p.id===me?" selected":"")+'>'+esc(p.nome)+'</option>'}).join("")+'</select></div></div></div>';
-  h+='<div class="lst"><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Currency</div></div><select id="c_cur" class="mini">'+["€","£","$"].map(function(m){return '<option'+(m===cfg.cur?" selected":"")+'>'+m+'</option>'}).join("")+'</select></div></div><a class="rw" href="admin/"><div class="rw-m"><div class="rw-t"><div class="hd">Admin dashboard</div><div class="mut">Access, activity log and backup</div></div><span class="chev">›</span></div></a></div>';
+  if(db&&user)h+=casaHtml();if(db&&user)h+='<div class="lst"><div class="rw"><div class="rw-m"><div class="rw-t"><div class="mut">Signed in as</div><div class="hd">'+esc(user.email||"")+'</div></div><button class="sm" id="g_out2">Sign out</button></div></div><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">You are</div></div><select id="me_sel" class="mini">'+act.map(function(p){return '<option value="'+esc(p.id)+'"'+(p.id===me?" selected":"")+'>'+esc(p.nome)+'</option>'}).join("")+'</select></div></div></div>';
+  h+='<div class="lst">'+remRow()+'<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Currency</div></div><select id="c_cur" class="mini">'+["€","£","$"].map(function(m){return '<option'+(m===cfg.cur?" selected":"")+'>'+m+'</option>'}).join("")+'</select></div></div>'+(isAdm?'<a class="rw" href="admin/"><div class="rw-m"><div class="rw-t"><div class="hd">Admin dashboard</div><div class="mut">Users, last access and system</div></div><span class="chev">›</span></div></a>':'')+'</div>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 function removeP(id){
   var act=cfg.pessoas.filter(function(p){return p.ativo!==false}),p=P(id);if(!p)return;
-  if(act.length<=2){msg="Keep at least 2 people.";render();return}
+  if(act.length<=1){msg="Keep at least 1 person.";render();return}if(members.some(function(m){return m.pid===id})){msg=p.nome+" has an account in this house. They need to leave the house first.";render();return}
   if(used(id)){if(!confirm(p.nome+" has expenses in the history. They will be archived: removed from new expenses, but the history stays. Continue?"))return;p.ativo=false}
   else{if(!confirm("Remove "+p.nome+"?"))return;cfg.pessoas=cfg.pessoas.filter(function(a){return a.id!==id})}
   if(popen===id)popen="";
@@ -453,19 +505,28 @@ function saveNota(d){
 }
 function toggleNota(id){
   var n=notas.filter(function(i){return i.id===id})[0];if(!n)return;logAct(n.feito?"nota_reaberta":"nota_feita",descAny(n));
-  if(db){db.collection("notas").doc(id).update({feito:!n.feito}).catch(function(){msg="You don't have permission.";render()})}else{n.feito=!n.feito;render()}
+  if(db){db.collection("notas").doc(id).update(n.lista?{feito:!n.feito,chk:n.feito?[]:lines(n)}:{feito:!n.feito}).catch(function(){msg="You don't have permission.";render()})}else{n.feito=!n.feito;render()}
 }
 function removeNota(id){
-  var n=notas.filter(function(i){return i.id===id})[0];if(!n||!confirm("Delete this note? It will be kept in the Bin."))return;logAct("apagou_nota",descAny(n));
+  var n=notas.filter(function(i){return i.id===id})[0];if(!n)return;logAct("apagou_nota",descAny(n));
   var rec=Object.assign({},n);delete rec.id;rec.apagadoEm=Date.now();rec.apagadoPor=me||"";
-  if(db){db.collection("historico").add(rec).then(function(){return db.collection("notas").doc(id).delete()}).then(function(){toast("Deleted (kept in the Bin)")}).catch(function(){msg="You don't have permission to delete.";render()})}
+  if(db){db.collection("historico").add(rec).then(function(r2){return db.collection("notas").doc(id).delete().then(function(){toast("Deleted · kept in the Bin",function(){undoDel("notas",rec,r2.id)})})}).catch(function(){msg="You don't have permission to delete.";render()})}
   else{notas=notas.filter(function(i){return i.id!==id});rec.id="h"+Date.now();hist.unshift(rec);render()}
 }
-function visNote(n){return !n.para||!me||n.para===me}
+function visNote(n){return !n.para||!me||n.para===me||n.autor===me}
+function visH(x){return x.tipo==="nota"?visNote(x):visX(x)}
+function lines(n){return String(n.texto||"").split("\n").map(function(s){return s.trim()}).filter(Boolean)}
+function listHtml(n){var ck=n.chk||[];return '<div class="cl">'+lines(n).map(function(s,i){var on=n.feito||ck.indexOf(s)>-1;return '<button class="ck'+(on?" on":"")+'" data-ck="'+esc(n.id)+'|'+i+'"><i>'+(on?"✓":"")+'</i><span>'+esc(s)+'</span></button>'}).join("")+'</div>'}
+function toggleLine(id,i){var n=notas.filter(function(x){return x.id===id})[0];if(!n)return;var ls=lines(n),s=ls[i];if(s==null)return;
+  var ck=(n.chk||[]).slice(),j=ck.indexOf(s);if(j>-1)ck.splice(j,1);else ck.push(s);
+  var upd={chk:ck,feito:ls.every(function(l){return ck.indexOf(l)>-1})};
+  if(db){db.collection("notas").doc(id).update(upd).catch(function(){msg="You don't have permission.";render()})}else{Object.assign(n,upd);render()}}
+function appendList(t,ls){var upd={texto:lines(t).concat(ls).join("\n")};logAct("nota_editada",descAny(Object.assign({},t,upd)));
+  if(db){db.collection("notas").doc(t.id).update(upd).then(function(){toast("Added to the list ✅")}).catch(function(){msg="You don't have permission.";render()})}else{Object.assign(t,upd);toast("Added to the list ✅");render()}}
 function nBadge(){var td=today(),c=0;notas.forEach(function(x){if(!x.feito&&!x.lista&&visNote(x)&&x.data&&x.data<=td)c++});return c}
 function topLocs(){var c={};items.forEach(function(x){if(isC(x)&&x.local)c[x.local]=(c[x.local]||0)+1});var a=Object.keys(c).sort(function(p,r){return c[r]-c[p]}).slice(0,5);STORES.forEach(function(x){if(a.length<5&&a.indexOf(x)<0)a.push(x)});return a}
 function dayHdr(d){return '<div class="dh">'+(d===today()?"Today":d===addDays(-1)?"Yesterday":(d?esc(dlabel(d)):"No date"))+'</div>'}
-function undoAdd(id,data){logAct("desfez_lancamento",desc(data));if(db){db.collection("lancamentos").doc(id).delete().catch(function(){msg="You don't have permission.";render()})}else{items=items.filter(function(i){return i.id!==id});render()}}
+function undoAdd(id,data){logAct("desfez_lancamento",desc(data));if(db){db.collection("lancamentos").doc(id).delete().catch(function(){msg="You don't have permission.";render()})}else{itemsAll=itemsAll.filter(function(i){return i.id!==id});render()}}
 function togglePin(id){var n=notas.filter(function(i){return i.id===id})[0];if(!n)return;logAct(n.fixado?"aviso_desafixado":"aviso_fixado",descAny(n));
   if(db){db.collection("notas").doc(id).update({fixado:!n.fixado}).catch(function(){msg="You don't have permission.";render()})}else{n.fixado=!n.fixado;render()}}
 function daysTo(d){return Math.round((new Date(d+"T12:00:00")-new Date(today()+"T12:00:00"))/864e5)}
@@ -481,14 +542,15 @@ function noteCard(n){
   var au=P(n.autor),pa=n.para?P(n.para):null,bd="";
   var meta=[];if(au)meta.push(esc(au.nome)+(pa?' → <b>'+esc(pa.nome)+'</b>':''));else if(pa)meta.push('for <b>'+esc(pa.nome)+'</b>');if(n.data)meta.push(esc(dlabel(n.data)));
   if(n.fixado)meta.push('<span class="tg">pinned</span>');
-  return '<div class="rw note'+(n.feito?" done":"")+'"><div class="rw-m">'+cdBlock(n)+'<div class="rw-t clk" data-sn="'+esc(n.id)+'"><div class="nt">'+esc(n.texto)+'</div><div class="mut">'+meta.join(" · ")+(bd?" "+bd:"")+'</div></div></div><div class="nact"><button class="sm'+(n.feito?"":" go")+'" data-nk="'+esc(n.id)+'">'+(n.feito?"↺ ":"✓ ")+noteLab(n)+'</button><button class="sm" data-npn="'+esc(n.id)+'">'+(n.fixado?"Unpin":"Pin")+'</button><button class="sm ghost" data-ndl="'+esc(n.id)+'">Delete</button></div></div>';
+  var body=n.lista?'<div class="rw-t">'+(meta.length?'<div class="mut">'+meta.join(" · ")+'</div>':'')+listHtml(n)+'</div><button class="ib" data-sn="'+esc(n.id)+'" aria-label="Details">›</button>':'<div class="rw-t clk" data-sn="'+esc(n.id)+'"><div class="nt">'+esc(n.texto)+'</div><div class="mut">'+meta.join(" · ")+(bd?" "+bd:"")+'</div></div>';
+  return '<div class="rw note'+(n.feito?" done":"")+'"><div class="rw-m">'+cdBlock(n)+body+'</div><div class="nact"><button class="sm'+(n.feito?"":" go")+'" data-nk="'+esc(n.id)+'">'+(n.feito?"↺ ":"✓ ")+noteLab(n)+'</button><button class="sm" data-npn="'+esc(n.id)+'">'+(n.fixado?"Unpin":"Pin")+'</button><button class="sm ghost" data-ndl="'+esc(n.id)+'">Delete</button></div></div>';
 }
 function viewAvisos(){
   var act=cfg.pessoas.filter(function(p){return p.ativo!==false});
   var h='<div class="card"><div class="seg" style="margin-bottom:10px"><button data-nt="aviso" class="'+(ntype==="aviso"?"on":"")+'">Notice</button><button data-nt="lista" class="'+(ntype==="lista"?"on":"")+'">Shopping list</button></div><div class="cmp"><input id="n_t" enterkeyhint="send" placeholder="'+(ntype==="lista"?"e.g. milk, bread, washing-up liquid":"Write a notice or reminder…")+'" value="'+esc(ntxt)+'"><button class="sm go" id="n_s">+ Add</button></div><div class="chips" style="margin-top:10px"><button class="chip'+(npin?" on":"")+'" id="n_pin">📌 Pin to top</button><button class="chip'+(nopt?" on":"")+'" data-nopt="1">📅 Date and recipient</button></div>';
   if(nopt)h+='<div class="row" style="margin-top:2px"><div><label>Date (optional)</label><input id="n_d" type="date"></div><div><label>Who for</label><select id="n_p"><option value="">Everyone</option>'+act.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.nome)+'</option>'}).join("")+'</select></div></div>';
   h+='<div class="mut" style="margin-top:8px">'+(ntype==="lista"?"List items stay together. When you've bought something, tap “Mark as bought”.":"Notices can have a date and a recipient. When it's sorted, tap “Mark as done”.")+'</div></div>';
-  var mineF=function(n){return !nmine||visNote(n)};
+  var mineF=function(n){return visNote(n)&&(!nmine||n.autor===me||n.para===me)};
   var cP=notas.filter(function(n){return !n.feito&&mineF(n)}).length,cF=notas.filter(function(n){return n.feito&&mineF(n)}).length;
   h+='<div class="chips" style="margin-bottom:4px">'+[["pend","Pending ("+cP+")"],["feitas","Completed ("+cF+")"],["todas","All"]].map(function(f){return '<button class="chip'+(nf===f[0]?" on":"")+'" data-nf="'+f[0]+'">'+f[1]+'</button>'}).join("")+'<button class="chip'+(nmine?" on":"")+'" id="n_me">Just mine</button></div>';
   var l=notas.filter(function(n){return (nf==="todas"||(nf==="feitas"?n.feito:!n.feito))&&mineF(n)});
@@ -503,7 +565,7 @@ function viewAvisos(){
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 function viewInicio(){
-  var net=balances(items),st=settle(net),td=today(),mk=td.slice(0,7),nm0=P(me)?P(me).nome:"";
+  var net=balances(itemsAll),st=mineRows(settle(net)),td=today(),mk=td.slice(0,7),nm0=P(me)?P(me).nome:"";
   var h='<div class="hello">'+(nm0?'Hi, '+esc(nm0):'Hi')+'<small>'+esc(new Date().toLocaleDateString("en-IE",{weekday:"long",day:"numeric",month:"long"}))+'</small></div>';
   if(!items.some(isC))h+='<div class="hero"><div class="mut">Settle up</div><div class="big2">No expenses yet</div><div class="mut">Tap + to add the first one.</div></div>';
   else if(!st.length)h+='<div class="hero"><div class="mut">Settle up</div><div class="big2">All square 🎉</div><div class="mut">Nobody owes anyone anything.</div></div>';
@@ -529,7 +591,7 @@ function viewInicio(){
   var cdn=notas.filter(function(n){return !n.feito&&!n.lista&&visNote(n)&&n.data}).sort(function(a,b){return a.data.localeCompare(b.data)}).slice(0,4);
   if(cdn.length)h+='<div class="sh"><b>⏳ Countdown</b><button class="lnk" data-go="avisos">View all</button></div><div class="lst">'+cdn.map(noteCard).join("")+'</div>';
   var urg=notas.filter(function(n){return !n.feito&&!n.lista&&visNote(n)&&n.fixado&&!n.data}).slice(0,3);
-  var nl=notas.filter(function(n){return !n.feito&&n.lista&&visNote(n)}).length;
+  var nl=0;notas.forEach(function(n){if(!n.feito&&n.lista&&visNote(n)){var ck=n.chk||[];lines(n).forEach(function(s){if(ck.indexOf(s)<0)nl++})}});
   if(urg.length||nl)h+='<div class="sh"><b>Notices</b><button class="lnk" data-go="avisos">View all</button></div><div class="lst">'+urg.map(noteCard).join("")+(nl?'<button class="mrow" data-go="avisos"><span class="mi-i">🛒</span><span class="mi-t"><b>Shopping list</b><small>'+nl+(nl>1?" items":" item")+' to buy</small></span><span class="chev">›</span></button>':"")+'</div>';
   var fx=fixas.map(function(f){return{f:f,s:fixaSt(f)}}).filter(function(o){return o.s.k==="late"||o.s.k==="soon"}).sort(function(p,q2){return p.s.dd-q2.s.dd}).slice(0,3);
   if(fx.length)h+='<div class="sh"><b>Recurring bills</b><button class="lnk" data-go="fixas">Manage</button></div><div class="lst">'+fx.map(function(o){return '<div class="rw"><div class="rw-m">'+ci(catOf(o.f.cat))+'<div class="rw-t"><div class="hd">'+esc(o.f.nome)+'</div><div class="mut">'+o.s.t+'</div></div><div class="amt">'+fmt(o.f.valor)+'</div><button class="sm go" data-fl="'+esc(o.f.id)+'">Add</button></div></div>'}).join("")+'</div>';
@@ -540,29 +602,75 @@ function viewInicio(){
 function viewMais(){
   var act=cfg.pessoas.filter(function(p){return p.ativo!==false}),due=fixas.filter(function(f){var k=fixaSt(f).k;return k==="late"||k==="soon"}).length,ts=temaLer(),th=temaBuild(ts.id,ts.c);
   var it=function(go,ic,t,sb,bd){return '<button class="mrow" data-go="'+go+'"><span class="mi-i">'+ic+'</span><span class="mi-t"><b>'+t+'</b><small>'+sb+'</small></span>'+(bd?'<i class="bdg2">'+bd+'</i>':'')+'<span class="chev">›</span></button>'};
-  return '<div class="dh">Splitting</div><div class="lst">'+it("pessoas","👥","People",esc(act.map(function(p){return p.nome}).join(", ")),"")+it("fixas","🔁","Recurring bills","Rent, electricity, internet…",due||"")+it("orc","🎯","Category limits","Warning when you get close","")+'</div><div class="dh">App</div><div class="lst">'+it("tema","🎨","Appearance",esc(th.n),"")+it("arq","📁","Files","Household documents",arqAll().length||"")+it("hist","🗑️","Bin","Deleted items you can restore",hist.length||"")+it("conta","⚙️","Account and currency",esc(cfg.cur)+(db&&user?" · "+esc(user.email||""):""),"")+'</div>';
+  return '<div class="dh">Splitting</div><div class="lst">'+it("pessoas","👥","People",esc(act.map(function(p){return p.nome}).join(", ")),"")+it("fixas","🔁","Recurring bills","Rent, electricity, internet…",due||"")+it("orc","🎯","Category limits","Warning when you get close","")+'</div><div class="dh">App</div><div class="lst">'+it("tema","🎨","Appearance",esc(th.n),"")+it("arq","📁","Files","Household documents",arqAll().length||"")+it("hist","🗑️","Bin","Deleted items you can restore",hist.length||"")+it("conta","⚙️","Account, house and currency",esc(cfg.cur)+(db&&user?" · "+esc(user.email||""):""),"")+'</div>';
 }
+var CODE_RE=/^[A-HJ-NP-Z2-9]{10}$/;
+function fmtCode(c){return c?c.slice(0,5)+"-"+c.slice(5):""}
+function cleanCode(v){return String(v||"").toUpperCase().replace(/[^A-Z0-9]/g,"")}
+function newCode(){var a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",b=new Uint8Array(10),s2="";crypto.getRandomValues(b);for(var i=0;i<10;i++)s2+=a.charAt(b[i]%32);return s2}
+function isShared(){return !!(perfil&&perfil.casaId&&perfil.casaId!==perfil.casaIndividual)}
+function firstName(){var n=(user&&user.displayName||"").trim().split(/\s+/)[0]||(user&&user.email||"").split("@")[0]||"Me";return n.slice(0,30)}
+function needCasa(){return perfilLoaded&&(!perfil||!perfil.casaId)}
+function needWho(){return !!(perfil&&perfil.casaId&&meLoaded&&cfgLoaded&&!P(me))}
+function criaCasa(tries){tries=tries||0;var code=newCode(),ref=db.f.collection("casas").doc(code),pid="p"+Date.now().toString(36);
+  return ref.set({criadaPor:user.uid,criada:Date.now()})
+    .then(function(){return ref.collection("membros").doc(user.uid).set({email:user.email||"",nome:user.displayName||"",pid:pid,entrou:Date.now()})})
+    .then(function(){return ref.collection("config").doc("main").set({cur:"€",orcamento:{},pessoas:[{id:pid,nome:firstName(),pct:100,grupo:"",ativo:true}]})})
+    .then(function(){return code})
+    .catch(function(e){if(e&&e.code==="permission-denied"&&tries<3)return criaCasa(tries+1);throw e})}
+function irCasa(code,extra,novo){return db.perfis.doc(user.uid).set(Object.assign({casaId:code},extra||{}),{merge:true}).then(function(){if(novo){try{sessionStorage.setItem("mi:novaCasa",code)}catch(e){}}location.reload()})}
+function entrarCasa(code){return db.f.collection("casas").doc(code).collection("membros").doc(user.uid).set({email:user.email||"",nome:user.displayName||"",entrou:Date.now()},{merge:true}).then(function(){return irCasa(code)})}
+function casaErr(e){busyCasa=false;casaMsg=(e&&e.code==="permission-denied")?"House code not found. Check it and try again.":"Something went wrong ("+((e&&e.message)||e)+"). Try again.";render()}
+function copyCode(){var c=fmtCode(perfil.casaId);if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(c).then(function(){toast("Code copied ✅")}).catch(function(){toast(c)});else toast(c)}
+function shareCode(){var t="Join my house on My Ireland 🇮🇪\nHouse code: "+fmtCode(perfil.casaId)+"\n"+location.origin+location.pathname.replace(/[^\/]*$/,"");if(navigator.share){navigator.share({text:t}).catch(function(){})}else window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank")}
+function sheetCodigo(){openSheet('<div class="sh-h"><span class="ci xl" style="--c:var(--ac)">🏠</span><div><div class="hd" style="font-size:17px">Your house is ready</div><div class="mut">Share this code so the others can join</div></div></div><span class="cod">'+esc(fmtCode(perfil.casaId))+'</span><div class="row"><button class="sm go" data-x="cp">Copy code</button><button class="sm" data-x="sh">Share</button></div><div class="mut" style="margin-top:10px">You can find the code any time in Settings → Account, house and currency.</div>',function(o){o.querySelector('[data-x="cp"]').onclick=copyCode;o.querySelector('[data-x="sh"]').onclick=shareCode})}
+function casaAct(a){
+  if(busyCasa)return;var ci2=$("cs_code");if(ci2)joinCode=ci2.value;casaMsg="";
+  if(a==="copy")return copyCode();
+  if(a==="share")return shareCode();
+  if(a==="join"){var c=cleanCode(joinCode);if(!CODE_RE.test(c)){casaMsg="Enter the 10-character house code.";render();return}busyCasa=true;entrarCasa(c).catch(casaErr);return}
+  if(a==="new"){busyCasa=true;criaCasa().then(function(c){return irCasa(c,{},true)}).catch(casaErr);return}
+  if(a==="solo"){busyCasa=true;criaCasa().then(function(c){return irCasa(c,{casaIndividual:c})}).catch(casaErr);return}
+  if(a==="leave"){if(!confirm("Leave this house? You will go back to your personal house. Everything stays here for the others."))return;busyCasa=true;
+    var old=perfil.casaId,pr=perfil.casaIndividual?Promise.resolve(perfil.casaIndividual):criaCasa();
+    pr.then(function(ind){return db.perfis.doc(user.uid).set({casaId:ind,casaIndividual:ind},{merge:true})}).then(function(){return db.f.collection("casas").doc(old).collection("membros").doc(user.uid).delete()}).then(function(){location.reload()}).catch(casaErr)}
+}
+function casaHtml(){
+  if(!perfil||!perfil.casaId)return "";var h;
+  if(isShared())h='<div class="dh">House</div><div class="card"><div class="mut">House code · give it to the people you live with</div><span class="cod">'+esc(fmtCode(perfil.casaId))+'</span><div class="row"><button class="sm go" data-cs="copy">Copy code</button><button class="sm" data-cs="share">Share</button></div><div class="dh" style="margin-left:0">In this house</div><div class="lst">'+members.map(function(m){var p=P(m.pid);return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(p?p.nome:(m.nome||"New member"))+(m.id===user.uid?' <span class="tg">you</span>':'')+'</div></div></div></div>'}).join("")+'</div><button class="btn alt" data-cs="leave">Leave this house</button><div class="mut" style="margin-top:8px">You go back to your personal house. Everything stays here for the others.</div></div>';
+  else h='<div class="dh">House</div><div class="card"><div class="hd">🏠 Personal house</div><div class="mut">Only you see what is here. To split bills with other people, join their house with its code or create a shared one.</div><label>House code</label><input id="cs_code" placeholder="XXXXX-XXXXX" autocapitalize="characters" autocomplete="off" value="'+esc(joinCode)+'"><button class="btn" data-cs="join">Join a house</button><button class="btn alt" data-cs="new">Create a shared house</button></div>';
+  return h+(casaMsg?'<div class="warn">'+esc(casaMsg)+'</div>':'');
+}
+function signOut(){var f=db.f;db.auth.signOut().then(function(){return f.terminate()}).then(function(){return f.clearPersistence()}).catch(function(){}).then(function(){try{sessionStorage.clear()}catch(e){}location.reload()})}
 function authErr(e){var c=e&&e.code||"";
-  if(c==="auth/unauthorized-domain")return "Domain not authorised. In Firebase: Authentication → Settings → Authorized domains → add rockpraxedes.github.io.";
+  if(c==="auth/unauthorized-domain")return "Domain not authorised. In Firebase: Authentication → Settings → Authorized domains → add "+location.host+".";
   if(c==="auth/operation-not-allowed")return "Google sign-in isn't enabled. In Firebase: Authentication → Sign-in method → Google → Enable.";
   if(c==="auth/popup-blocked")return "Your browser blocked the sign-in window. Allow pop-ups for this site and try again.";
   if(c==="auth/popup-closed-by-user"||c==="auth/cancelled-popup-request")return "Sign-in cancelled.";
   return "Couldn't sign in ("+(c||(e&&e.message)||"error")+").";
 }
 function viewLogin(){return '<div class="card login">'+FLAG+'<h2>My Ireland</h2><div class="mut">Expenses, bills and household notices in one place. Sign in with your Google account.</div><button class="btn" id="g_in">Sign in with Google</button>'+(authMsg?'<div class="warn" style="margin:14px 0 0;text-align:left">'+esc(authMsg)+'</div>':'')+'</div>'}
-function viewDenied(){return '<div class="card" style="text-align:center;padding:26px 18px"><div style="font-size:42px">⛔</div><div class="hd" style="font-size:18px;margin:6px 0">No access</div><div class="mut">The account <b>'+esc(user.email||"")+'</b> does not have access yet. We have sent a request to the admin; once they approve it, open the app again. To use a different account, tap Sign out.</div><button class="btn" id="g_out2">Sign out</button></div>'}
-function viewWho(){var act=cfg.pessoas.filter(function(p){return p.ativo!==false});
-  return '<div class="card"><div class="hd" style="font-size:18px">Who are you?</div><div class="mut" style="margin:4px 0 12px">Signed in as '+esc(user.email||"")+'. Choose your name to link the account.</div><div class="who">'+act.map(function(p){return '<button data-iam="'+esc(p.id)+'">'+av(p.id)+'<small>'+esc(p.nome)+'</small></button>'}).join("")+'</div><button class="sm" id="g_out2" style="margin-top:14px">Sign out</button></div>'}
-function setMe(pid){logAct("vinculo",(P(pid)||{}).nome||pid);db.users.doc(user.uid).set({pid:pid,email:user.email||"",nome:user.displayName||"",atualizado:Date.now()}).catch(function(){authMsg="Couldn't link the account.";render()})}
+function viewCasa(){var nm=user.displayName?user.displayName.split(" ")[0]:"";
+  return '<div class="card login">'+FLAG+'<h2>Welcome'+(nm?', '+esc(nm):'')+'</h2><div class="mut">Where do you want to keep your expenses and notices?</div><label>I have a house code</label><input id="cs_code" placeholder="XXXXX-XXXXX" autocapitalize="characters" autocomplete="off" value="'+esc(joinCode)+'"><button class="btn" data-cs="join">Join house</button><div class="sep">or</div><button class="btn alt" data-cs="new" style="margin-top:0">Create a house</button><div class="mut" style="margin-top:6px">You get a code to share with the people you live with.</div><div class="sep">or</div><button class="btn alt" data-cs="solo" style="margin-top:0">Just me</button><div class="mut" style="margin-top:6px">A personal house. You can join a shared one later in Settings.</div>'+(casaMsg?'<div class="warn" style="margin:14px 0 0;text-align:left">'+esc(casaMsg)+'</div>':'')+'<button class="sm" id="g_out2">Sign out</button></div>'}
+function viewWho(){var taken=members.filter(function(m){return m.id!==user.uid&&m.pid}).map(function(m){return m.pid}),act=cfg.pessoas.filter(function(p){return p.ativo!==false&&taken.indexOf(p.id)<0});
+  return '<div class="card"><div class="hd" style="font-size:18px">Who are you?</div><div class="mut" style="margin:4px 0 12px">Signed in as '+esc(user.email||"")+'. '+(act.length?'Pick your name in this house, or add yourself.':'Add yourself to this house.')+'</div>'+(act.length?'<div class="who">'+act.map(function(p){return '<button data-iam="'+esc(p.id)+'">'+av(p.id)+'<small>'+esc(p.nome)+'</small></button>'}).join("")+'</div><div class="sep">or</div>':'')+'<label>Add me as a new person</label><input id="me_new" placeholder="Your name" value="'+esc(firstName())+'"><button class="btn" id="me_add">Add me</button><button class="sm" id="g_out2" style="margin-top:14px">Sign out</button></div>'}
+function setMe(pid){logAct("vinculo",(P(pid)||{}).nome||pid);db.collection("membros").doc(user.uid).set({pid:pid},{merge:true}).catch(function(){toast("Couldn't link the account")})}
 function bindAuth(v){
   var g=$("g_in");if(g)g.onclick=function(){authMsg="";var pr=new firebase.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:"select_account"});db.auth.signInWithPopup(pr).catch(function(e){authMsg=authErr(e);render()})};
-  var o=$("g_out2");if(o)o.onclick=function(){db.auth.signOut().then(function(){location.reload()})};
+  var o=$("g_out2");if(o)o.onclick=signOut;
+  var cc=$("cs_code");if(cc)cc.oninput=function(){joinCode=cc.value};
+  var ma=$("me_add");if(ma)ma.onclick=function(){var n=$("me_new").value.trim();if(!n){toast("Enter your name");return}var id="p"+Date.now().toString(36);cfg.pessoas.push({id:id,nome:n,pct:0,grupo:"",ativo:true});eqPct();saveCfg();setMe(id)};
+  Array.prototype.forEach.call(v.querySelectorAll("[data-cs]"),function(b){b.onclick=function(){casaAct(b.getAttribute("data-cs"))}});
   var ms=$("me_sel");if(ms)ms.onchange=function(){setMe(ms.value)};
   Array.prototype.forEach.call(v.querySelectorAll("[data-iam]"),function(b){b.onclick=function(){setMe(b.getAttribute("data-iam"))}});
 }
 var SUBS=["pessoas","tema","orc","conta","fixas","arq","hist"];
-function ptitle(){return tab==="nova"&&editId?"Edit expense":({lista:"Expenses",div:"Expenses",nova:"New expense",avisos:"Noticeboard",mais:"Settings",pessoas:"People",tema:"Appearance",orc:"Limits",conta:"Account and currency",fixas:"Recurring bills",arq:"Files",hist:"Bin"})[tab]||""}
+function ptitle(){return tab==="nova"&&editId?"Edit expense":({lista:"Expenses",div:"Expenses",nova:"New expense",avisos:"Noticeboard",mais:"Settings",pessoas:"People",tema:"Appearance",orc:"Limits",conta:"Account, house and currency",fixas:"Recurring bills",arq:"Files",hist:"Bin"})[tab]||""}
 function render(){
+  if(tab!==shownTab){shownTab=tab;if(!popping){try{history.pushState({t:tab},"")}catch(e){}}}popping=false;
+  if(tab!=="nova"){pre=null;catT=false;whoT=false}
+  items=itemsAll.filter(visX);
+  if(ready&&me&&notas.length)checkRem();
   $("warn").innerHTML=local?'<div class="warn">No connection to Firebase (or firebase-config.js has not been filled in yet). Check the setup steps.</div>':"";
   $("mlb").textContent=all?"All months":mlabel(mon);
   var sm=(tab==="lista"||tab==="div");document.querySelector(".mon").style.display=sm?"":"none";$("allb").style.display=sm?"":"none";
@@ -573,20 +681,22 @@ function render(){
   $("nav").innerHTML=t.map(function(x){return '<button data-t="'+x[0]+'" class="'+(x[0]==="nova"?"fab ":"")+(hl===x[0]?"on":"")+'"><span>'+x[1]+'</span>'+x[2]+(x[0]==="avisos"&&nb?'<i class="bdg">'+nb+'</i>':'')+'</button>'}).join("");
   Array.prototype.forEach.call($("nav").children,function(b){b.onclick=function(){lim=40;tab=b.getAttribute("data-t");msg="";if(tab!=="nova")editId="";render();window.scrollTo(0,0)}});
   var v=$("view");
-  var gate=db&&(needAuth||(user&&(denied||(ready&&meLoaded&&!P(me)))));
+  if(local&&!cfg.pessoas.length){cfg.pessoas=[{id:"p0",nome:"You",pct:100,grupo:"",ativo:true}];pmap=null;me=me||"p0"}
+  var gate=db&&(needAuth||(user&&(needCasa()||needWho())));
   $("nav").style.display=gate?"none":"";
   if(db&&needAuth){v.innerHTML=viewLogin();bindAuth(v);return}
   if(!ready){v.innerHTML='<div class="sk"></div><div class="sk"></div><div class="sk s"></div>';return}
-  if(db&&user&&denied){v.innerHTML=viewDenied();bindAuth(v);return}
-  if(db&&user&&meLoaded&&!P(me)){v.innerHTML=viewWho();bindAuth(v);return}
-  var list=items.filter(inPeriod);
-  v.innerHTML=(tab==="inicio"?"":'<div class="pt">'+(sub?'<button class="back" data-go="mais" aria-label="Back">‹</button>':'')+'<h2>'+esc(ptitle())+'</h2></div>')+(tab==="inicio"?viewInicio():tab==="nova"?viewNova():tab==="lista"?viewLista(list):tab==="div"?viewDiv(list):tab==="hist"?viewHist():tab==="avisos"?viewAvisos():tab==="mais"?viewMais():tab==="fixas"?viewFixas():tab==="arq"?viewArq():tab==="pessoas"?viewPessoas():tab==="tema"?viewTema():tab==="orc"?viewOrc():viewConta());
+  if(db&&user&&needCasa()){v.innerHTML=viewCasa();bindAuth(v);return}
+  if(db&&user&&needWho()){v.innerHTML=viewWho();bindAuth(v);return}
+  var list=items.filter(inPeriod),listAll=itemsAll.filter(inPeriod);
+  v.innerHTML=(tab==="inicio"?"":'<div class="pt">'+(sub?'<button class="back" data-go="mais" aria-label="Back">‹</button>':'')+'<h2>'+esc(ptitle())+'</h2></div>')+(tab==="inicio"?viewInicio():tab==="nova"?viewNova():tab==="lista"?viewLista(list):tab==="div"?viewDiv(list,listAll):tab==="hist"?viewHist():tab==="avisos"?viewAvisos():tab==="mais"?viewMais():tab==="fixas"?viewFixas():tab==="arq"?viewArq():tab==="pessoas"?viewPessoas():tab==="tema"?viewTema():tab==="orc"?viewOrc():viewConta());
   var each=function(sel,fn){Array.prototype.forEach.call(v.querySelectorAll(sel),fn)};
   each(".bar i",function(e){if(e.hasAttribute("data-bw"))setTimeout(function(){e.style.width=e.getAttribute("data-bw")+"%"},30)});
   each("[data-sc]",function(b){b.onclick=function(){sheetItem(b.getAttribute("data-sc"))}});
   each("[data-sn]",function(b){b.onclick=function(){sheetNota(b.getAttribute("data-sn"))}});
   each("[data-sk]",function(b){b.onclick=function(){var p=b.getAttribute("data-sk").split("|");sheetCat(p[0],p[1])}});
   each("[data-sv]",function(b){b.onclick=sheetSaldos});
+  each("[data-sum]",function(b){b.onclick=shareSummary});
   each("[data-fp]",function(b){b.onclick=function(){fp=b.getAttribute("data-fp");lim=40;render()}});
   each(".it",function(e){e.onclick=function(ev){if(ev.target.closest("button,a,input,select,textarea,label,.det"))return;e.classList.toggle("open");var pid=e.getAttribute("data-pid");if(pid){each(".it[data-pid]",function(o){if(o!==e)o.classList.remove("open")});popen=e.classList.contains("open")?pid:""}}});
   if(tab==="nova"){
@@ -596,11 +706,16 @@ function render(){
     var fillPay=function(){var val=toCents($("f_v").value);if(whos.length>1&&!pedit){pamt=val>0?defPays(val):{};each("[data-pa]",function(i){var k=i.getAttribute("data-pa");i.value=pamt[k]!=null?(pamt[k]/100).toFixed(2):""})}};
     var drawPay=function(){$("pay_box").innerHTML=payBoxHtml();each("[data-pa]",function(i){i.oninput=function(){pedit=true;pamt[i.getAttribute("data-pa")]=toCents(i.value);payChk();upd()}});var pa=$("pa_auto");if(pa)pa.onclick=function(){pedit=false;fillPay();payChk();upd()};payChk()};
     var selChanged=function(){pedit=false;pamt={};who=whos[0];each("[data-who]",function(x){x.className=whos.indexOf(x.getAttribute("data-who"))>-1?"on":""});var wa=$("w_all");if(wa)wa.className="chip"+(whos.length===groups(true).length?" on":"");drawPay();fillPay();payChk();upd()};
-    each("[data-who]",function(b){b.onclick=function(){var k=b.getAttribute("data-who"),i=whos.indexOf(k);if(i>-1){if(whos.length>1)whos.splice(i,1)}else whos.push(k);selChanged()}});
-    var wal=$("w_all");if(wal)wal.onclick=function(){whos=groups(true).slice();selChanged()};
+    each("[data-who]",function(b){b.onclick=function(){whoT=true;var k=b.getAttribute("data-who"),i=whos.indexOf(k);if(i>-1){if(whos.length>1)whos.splice(i,1)}else whos.push(k);selChanged()}});
+    var wal=$("w_all");if(wal)wal.onclick=function(){whoT=true;whos=groups(true).slice();selChanged()};
+    var lastAt=function(pl){pl=String(pl||"").trim().toLowerCase();if(!pl)return null;var b=null;items.forEach(function(x){if(isC(x)&&String(x.local||"").trim().toLowerCase()===pl&&(!b||(x.data||"")>(b.data||"")||((x.data||"")===(b.data||"")&&(x.criado||0)>(b.criado||0))))b=x});return b};
+    var fromLast=function(){if(editId)return;var b=lastAt($("f_l").value);if(!b)return;var did=false;
+      if(!catT&&b.cat&&b.cat!==cat){cat=b.cat;var cp=$("cat_pick");if(cp)cp.innerHTML=catRow();did=true}
+      if(!whoT){var gs2=groups(true),ks=payKeys(b).filter(function(k){return gs2.indexOf(k)>-1});if(ks.length&&ks.join()!==whos.join()){whos=ks;selChanged();did=true}}
+      if(did)toast("Filled in from your last visit to "+b.local)};
     var cpk=$("cat_pick");if(cpk)cpk.onclick=pickCat;
-    each("[data-st]",function(b){b.onclick=function(){$("f_l").value=b.getAttribute("data-st")}});
-    $("f_v").oninput=function(){fillPay();payChk();upd()};drawPay();if(editId)upd();
+    each("[data-st]",function(b){b.onclick=function(){$("f_l").value=b.getAttribute("data-st");fromLast()}});$("f_l").onchange=fromLast;
+    $("f_v").oninput=function(){fillPay();payChk();upd()};drawPay();if(editId||pre){fillPay();payChk();upd()}
     if(!editId)setTimeout(function(){var fv=$("f_v");if(fv&&!fv.value)fv.focus()},80);
     each("[data-pt]",function(b){b.onclick=function(){var id=b.getAttribute("data-pt"),ids=cfg.pessoas.filter(function(p){return p.ativo!==false}).map(function(p){return p.id}),c2=parts?parts.slice():ids.slice(),i=c2.indexOf(id);if(i>-1){if(c2.length<=1)return;c2.splice(i,1)}else c2.push(id);parts=c2.length===ids.length?null:c2;each("[data-pt]",function(x){var on=!parts||parts.indexOf(x.getAttribute("data-pt"))>-1;x.className="chip"+(on?" on":"")});fillPay();payChk();upd()}});
     var fcn=$("f_c");if(fcn)fcn.onclick=function(){editId="";setWho(me?gkey(me):whos[0]);render()};
@@ -620,13 +735,16 @@ function render(){
     var pp=$("n_pin");if(pp)pp.onclick=function(){npin=!npin;pp.className="chip"+(npin?" on":"")};
     var addN=function(){var tx=$("n_t").value.trim();if(!tx){toast("Write the notice first");return}
       var au=(db&&user&&P(me))?me:(nautor||(cfg.pessoas[0]||{}).id||""),de=$("n_d"),pe=$("n_p");
-      saveNota({tipo:"nota",texto:tx,autor:au,para:pe?pe.value:"",lista:ntype==="lista",fixado:npin,data:de?de.value:"",feito:false,criado:Date.now()});npin=false;ntxt="";$("n_t").value="";render()};
+      var para=pe?pe.value:"",dv=de?de.value:"",ls=ntype==="lista"?tx.split(/[,\n]/).map(function(s){return s.trim()}).filter(Boolean):[tx],tgt=ntype==="lista"&&!npin&&!dv?notas.filter(function(n){return n.lista&&!n.feito&&(n.para||"")===para&&visNote(n)})[0]:null;
+      if(tgt)appendList(tgt,ls);else saveNota({tipo:"nota",texto:ls.join("\n"),autor:au,para:para,lista:ntype==="lista",fixado:npin,data:dv,feito:false,criado:Date.now()});
+      npin=false;ntxt="";$("n_t").value="";render()};
     $("n_s").onclick=addN;$("n_t").onkeydown=function(e){if(e.key==="Enter")addN()};
     each("[data-nf]",function(b){b.onclick=function(){nf=b.getAttribute("data-nf");ntxt=$("n_t").value;render()}});
     var nmb=$("n_me");if(nmb)nmb.onclick=function(){nmine=!nmine;ntxt=$("n_t").value;render()};
   }
   if(tab==="avisos"||tab==="inicio"){
     each("[data-nk]",function(b){b.onclick=function(){toggleNota(b.getAttribute("data-nk"))}});
+    each("[data-ck]",function(b){b.onclick=function(){var p=b.getAttribute("data-ck").split("|");toggleLine(p[0],+p[1])}});
     each("[data-npn]",function(b){b.onclick=function(){togglePin(b.getAttribute("data-npn"))}});
     each("[data-ndl]",function(b){b.onclick=function(){removeNota(b.getAttribute("data-ndl"))}});
   }
@@ -641,7 +759,7 @@ function render(){
   each("[data-adl]",function(b){b.onclick=function(){delArq(b.getAttribute("data-adl"))}});
   each("[data-fl]",function(b){b.onclick=function(){lancarFixa(b.getAttribute("data-fl"))}});
   each("[data-fr]",function(b){b.onclick=function(){removeFixa(b.getAttribute("data-fr"))}});
-  var fxa=$("fx_add");if(fxa)fxa.onclick=addFixa;
+  var fxa=$("fx_add");if(fxa)fxa.onclick=addFixa;var fvb=$("fx_vb");if(fvb)fvb.onclick=function(){fxVar=!fxVar;fvb.className="chip"+(fxVar?" on":"")};
   each("[data-sh]",function(b){b.onclick=function(){shareAc(b.getAttribute("data-sh"))}});
   each("[data-nmore]",function(b){b.onclick=function(){nlim+=30;render()}});
   each("[data-more]",function(b){b.onclick=function(){lim+=40;render()}});
@@ -662,11 +780,24 @@ function render(){
   var pa=$("p_add");if(pa){var addP=function(){var n=$("p_nm").value.trim();if(!n){toast("Enter a name");return}cfg.pessoas.push({id:"p"+Date.now().toString(36),nome:n,pct:0,grupo:"",ativo:true});eqPct();popen="";saveCfg();toast(n+" added ✅");render()};pa.onclick=addP;$("p_nm").onkeydown=function(e){if(e.key==="Enter")addP()}}
   var pe=$("p_eq");if(pe)pe.onclick=function(){eqPct();saveCfg();render()};
   var cs=$("c_cur");if(cs)cs.onchange=function(){cfg.cur=cs.value;saveCfg();render()};
+  var rtb=$("rem_t");if(rtb)rtb.onclick=toggleRem;
   each("[data-th]",function(b){b.onclick=function(){var st=temaLer(),id=b.getAttribute("data-th");temaSalvar(id,st.c);syncPal();if(id!=="custom")themeOpen=false;render()}});
   each("[data-tc]",function(i){i.oninput=function(){var st=temaLer();st.c[i.getAttribute("data-tc")]=i.value;temaSalvar("custom",st.c);syncPal()}});
   bindAuth(v);
 }
 syncPal();
+try{history.replaceState({t:"root"},"");history.pushState({t:"inicio"},"")}catch(e){}
+window.addEventListener("popstate",function(e){
+  var sh=document.querySelector(".sov"),ov=document.querySelector(".ov"),t2=(e.state&&e.state.t)||"root";
+  if(sh||ov){closeSheet();if(ov)ov.remove();try{history.pushState({t:tab},"")}catch(x){}return}
+  if(t2==="root"){
+    if(exitArm){exitArm=false;history.back();return}
+    exitArm=true;setTimeout(function(){exitArm=false},2000);toast("Press back again to exit");
+    try{history.pushState({t:"inicio"},"")}catch(x){}
+    if(tab!=="inicio"){popping=true;tab="inicio";msg="";editId="";render();window.scrollTo(0,0)}
+    return}
+  if(t2!==tab){popping=true;tab=t2;msg="";if(tab!=="nova")editId="";render();window.scrollTo(0,0)}
+});
 $("pv").onclick=function(){shift(-1)};$("nx").onclick=function(){shift(1)};
 $("allb").onclick=function(){all=!all;render()};
 $("thb").onclick=function(){var st=temaLer(),cur=temaBuild(st.id,st.c);temaSalvar(cur.dark?"irlanda":"noite",st.c);syncPal();render()};
@@ -680,40 +811,70 @@ function fbDb(){
     var f=firebase.firestore();
     try{f.settings({ignoreUndefinedProperties:true})}catch(e){}
     try{f.enablePersistence({synchronizeTabs:true}).catch(function(){})}catch(e){}
-    var root=f.collection("grupos").doc(GRUPO);
-    return{auth:firebase.auth(),users:root.collection("usuarios"),logs:root.collection("logs"),req:root.collection("solicitacoes"),admin:root.collection("admin").doc("acesso"),collection:function(n){return root.collection(n)},doc:function(){return root.collection("config").doc("main")}};
+    var d={f:f,auth:firebase.auth(),root:null,perfis:f.collection("perfis"),
+      setCasa:function(id){d.root=f.collection("casas").doc(id)},
+      collection:function(n){return d.root.collection(n)},
+      doc:function(){return d.root.collection("config").doc("main")}};
+    return d;
   }catch(e){return null}
 }
-var started=false;
+var started=false,lancLoaded=false,curCasa="",lastTouch=0,perfUnsub=null;
+function tryReady(){if(!ready&&lancLoaded&&cfgLoaded&&meLoaded){ready=true;clearTimeout(t);local=false}rq()}
 function startData(){
   if(started)return;started=true;
-  db.doc("config/main").onSnapshot(function(s){if(s.exists){cfg=loadCfg(s.data());pmap=null;if(ready&&typing())return;rq()}},function(){});
+  try{if(!sessionStorage.getItem("compras:li")){sessionStorage.setItem("compras:li","1");logAct("login","")}}catch(e){}
+  db.doc("config/main").onSnapshot(function(s){var f1=!cfgLoaded;if(s.exists){cfg=loadCfg(s.data());pmap=null}cfgLoaded=true;if(f1&&me)setWho(gkey(me));if(ready&&typing())return;tryReady()},function(){});
   var em0=(user.email||"").toLowerCase(),mapA=function(sn){return sn.docs.map(function(d){return Object.assign({id:d.id},d.data())})};
   db.collection("arquivos").where("escopo","==","casa").onSnapshot(function(sn){arqCasa=mapA(sn);if(ready&&!typing())rq()},function(){});
   db.collection("arquivos").where("ver","array-contains",em0).onSnapshot(function(sn){arqVer=mapA(sn);if(ready&&!typing())rq()},function(){});
   db.collection("fixas").onSnapshot(function(s){fixas=s.docs.map(function(d){return Object.assign({id:d.id},d.data())});if(ready&&!typing())rq()},function(){});
-  db.admin.onSnapshot(function(s){acesso=s.exists?s.data():{};setMeVar();if(ready&&typing())return;rq()},function(){});
+  db.collection("membros").onSnapshot(function(sn){members=mapA(sn);acesso={vinculos:members.map(function(m){return{email:(m.email||"").toLowerCase(),pid:m.pid||"",nome:m.nome||""}})};if(ready&&typing())return;rq()},function(){});
   db.collection("notas").onSnapshot(function(s){notas=s.docs.map(function(d){return Object.assign({id:d.id},d.data())});if(ready&&!typing())rq()},function(){});
   db.collection("historico").onSnapshot(function(s){hist=s.docs.map(function(d){return Object.assign({id:d.id},d.data())});if(ready&&!typing())rq()},function(){});
   db.collection("lancamentos").onSnapshot(function(s){
-    items=s.docs.map(function(d){return Object.assign({id:d.id},d.data())});
-    clearTimeout(t);local=false;denied=false;
+    itemsAll=s.docs.map(function(d){return Object.assign({id:d.id},d.data())});
+    lancLoaded=true;
     if(ready&&typing()&&tab==="nova")return;
-    ready=true;rq();
-  },function(e){clearTimeout(t);if(e&&e.code==="permission-denied"){denied=true;if(!reqSent&&user){reqSent=true;db.req.doc(user.uid).set({email:(user.email||"").toLowerCase(),nome:user.displayName||"",quando:Date.now()}).catch(function(){})}}else local=true;ready=true;render()});
+    var was=ready;tryReady();
+    if(!was&&ready){try{var nc=sessionStorage.getItem("mi:novaCasa");if(nc&&perfil&&perfil.casaId===nc){sessionStorage.removeItem("mi:novaCasa");setTimeout(sheetCodigo,200)}}catch(e){}}
+  },function(){clearTimeout(t);local=true;ready=true;render()});
+}
+function touch(){lastTouch=Date.now();db.perfis.doc(user.uid).set({email:user.email||"",nome:user.displayName||"",ultimoAcesso:lastTouch},{merge:true}).catch(function(){})}
+function watchMembro(){
+  var ref=db.collection("membros").doc(user.uid);
+  ref.onSnapshot(function(s){
+    if(!s.exists){if(busyCasa)return;if(started){location.reload();return}db.perfis.doc(user.uid).set({casaId:""},{merge:true}).catch(function(){});return}
+    meLoaded=true;umePid=s.data().pid||"";setMeVar();
+    if(!started)startData();
+    if(ready&&typing())return;tryReady();
+  },function(){if(busyCasa)return;db.perfis.doc(user.uid).set({casaId:""},{merge:true}).catch(function(){})});
+}
+function onPerfil(s){
+  if(!s.exists&&s.metadata.fromCache)return;
+  var first=!perfilLoaded;perfilLoaded=true;perfil=s.exists?s.data():null;
+  if(!perfil){clearTimeout(t);ready=true;db.perfis.doc(user.uid).set({email:user.email||"",nome:user.displayName||"",criado:Date.now(),ultimoAcesso:Date.now(),casaId:"",casaIndividual:""}).catch(function(){});lastTouch=Date.now();render();return}
+  if(first)touch();
+  if(busyCasa)return;
+  var cid=perfil.casaId||"";
+  if(curCasa&&cid!==curCasa){location.reload();return}
+  if(!cid){clearTimeout(t);ready=true;render();return}
+  if(!curCasa){curCasa=cid;db.setCasa(cid);watchMembro()}
+  rq();
 }
 var fb=fbDb();
 if(!fb){clearTimeout(t);local=true;ready=true;render()}
 else{
   db=fb;
+  document.addEventListener("visibilitychange",function(){if(!document.hidden&&user&&perfil&&Date.now()-lastTouch>30*60000)touch()});
   db.auth.onAuthStateChanged(function(u){
     clearTimeout(t);user=u;
     if(!u){needAuth=true;ready=true;render();return}
-    needAuth=false;denied=false;if(!started)ready=false;
-    try{if(!sessionStorage.getItem("compras:li")){sessionStorage.setItem("compras:li","1");logAct("login","")}}catch(e){}
+    needAuth=false;if(!started)ready=false;
     t=setTimeout(function(){if(!ready){local=true;ready=true;render()}},10000);
-    db.users.doc(u.uid).onSnapshot(function(s){meLoaded=true;umePid=s.exists?(s.data().pid||""):"";setMeVar();if(ready&&typing())return;rq()},function(){meLoaded=true;render()});
-    startData();render();
+    db.f.collection("admins").doc(u.uid).get().then(function(s){if(s.exists){isAdm=true;rq()}}).catch(function(){});
+    if(perfUnsub)perfUnsub();
+    perfUnsub=db.perfis.doc(u.uid).onSnapshot(onPerfil,function(){perfilLoaded=true;local=true;ready=true;render()});
+    render();
   });
 }
 })();
