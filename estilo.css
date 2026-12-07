@@ -300,3 +300,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ac);back
 .tbox h3{margin:12px 0 4px;font-size:15px}
 .tbox p{margin:6px 0;font-size:13.5px;line-height:1.45}
 .tscroll{overflow-y:auto;flex:1;min-height:0;padding-right:4px;margin-bottom:12px}
+.hq{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:6px;padding:0;border-radius:50%;border:1px solid color-mix(in srgb,var(--ac) 45%,var(--bd));background:color-mix(in srgb,var(--ac) 10%,var(--card));color:var(--ac);font-size:11px;font-weight:800;line-height:1;cursor:pointer;vertical-align:middle;text-transform:none;letter-spacing:0;font-family:inherit;flex:none}
+.hero .hq{background:rgba(255,255,255,.22);color:var(--hx);border-color:transparent}
+.hello .hq{font-size:12px;width:20px;height:20px;vertical-align:middle}
+.pt .hq{margin-left:auto;width:24px;height:24px;font-size:13px}
+.tb{padding:2px 16px 14px 16px;font-size:13.5px;line-height:1.5}
+.tb p{margin:6px 0}
+.tb ul{margin:6px 0;padding-left:18px}
+.tb li{margin:4px 0}
+
