@@ -717,10 +717,13 @@ function avC(uid,nome){var p=pubOf(uid),f=p&&p.foto,hue=0,i;for(i=0;i<String(uid
 function chatMsgs(){return chatTab==="casa"?chatCasa:chatGeral}
 function chatHtml(){
   var l=chatMsgs();if(!l.length)return '<div class="card empty">No messages yet. Say hi 👋</div>';
-  var out="",last="";
+  var out="",last="",lu="",open=false;
   l.forEach(function(m){loadPub(m.uid);var mine=user&&m.uid===user.uid,d=new Date(m.quando||Date.now()),ds=d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
-    if(ds!==last){out+='<div class="cday">'+(ds===today()?"Today":ds===addDays(-1)?"Yesterday":esc(dlabel(ds)))+'</div>';last=ds}
-    out+='<div class="cm'+(mine?" me":"")+'">'+avC(m.uid,m.nome)+'<div class="cb2"><div class="cn">'+esc(chatName(m.nome))+'</div><div class="ctx">'+esc(m.texto)+'</div><div class="cmeta">'+esc(d.toLocaleTimeString("en-IE",{hour:"2-digit",minute:"2-digit"}))+(mine?' · <button class="cdel" data-cd="'+esc(m.id)+'">delete</button>':'')+'</div></div></div>'});
+    var newDay=ds!==last;
+    if(newDay){if(open){out+='</div></div>';open=false}out+='<div class="cday">'+(ds===today()?"Today":ds===addDays(-1)?"Yesterday":esc(dlabel(ds)))+'</div>';last=ds;lu=""}
+    if(!open||m.uid!==lu){if(open)out+='</div></div>';out+='<div class="cm'+(mine?" me":"")+'">'+avC(m.uid,m.nome)+'<div class="cb2"><div class="cn">'+esc(chatName(m.nome))+'</div>';open=true;lu=m.uid}
+    out+='<div class="ctx">'+esc(m.texto)+'</div><div class="cmeta">'+esc(d.toLocaleTimeString("en-IE",{hour:"2-digit",minute:"2-digit"}))+(mine?' · <button class="cdel" data-cd="'+esc(m.id)+'">delete</button>':'')+'</div>'});
+  if(open)out+='</div></div>';
   return out;
 }
 function chatMarkSeen(){var mx=0;chatMsgs().forEach(function(m){if((m.quando||0)>mx)mx=m.quando});try{localStorage.setItem(ck(chatTab),String(mx))}catch(e){}}
@@ -741,22 +744,22 @@ function chatBadge(){var b=$("chat_bdg");if(!b)return;var n=chatUnread();b.textC
 function chatTabs(){var w=$("chatwin");if(!w)return;Array.prototype.forEach.call(w.querySelectorAll("[data-ct]"),function(b){b.className=b.getAttribute("data-ct")===chatTab?"on":""});$("chat_intro").style.display=chatTab==="geral"?"":"none"}
 function chatToggle(open){
   if(open===chatOpen)return;chatOpen=open;
-  $("chatwin").className="chatwin"+(open?" on":"");$("chatfab").style.display=open?"none":(chatAvail?"":"none");
+  $("chatwin").className="chatwin"+(open?" on":"");$("chatfab").style.display=chatAvail?"":"none";$("chatfab").className="chatfab"+(open?" open":"");$("chatfab").setAttribute("aria-label",open?"Close chat":"Open chat");
   if(open){try{history.pushState({t:tab},"")}catch(e){}chatPainted=false;chatTabs();chatPaint()}
   chatBadge();
 }
 function chatInit(){
   if($("chatfab"))return;
   var f=document.createElement("button");f.id="chatfab";f.className="chatfab";f.setAttribute("aria-label","Open chat");f.style.display="none";
-  f.innerHTML='<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg><i class="bdg" id="chat_bdg" style="display:none"></i>';
+  f.innerHTML='<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg><svg class="fx" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><i class="bdg" id="chat_bdg" style="display:none"></i>';
   var w=document.createElement("div");w.id="chatwin";w.className="chatwin";
-  w.innerHTML='<div class="chh"><b>Chat</b><button class="chx" id="chat_x" aria-label="Close chat">\u2715</button></div><div class="seg"><button data-ct="casa">\ud83c\udfe0 My house</button><button data-ct="geral">\ud83c\udf0d Everyone</button></div><div class="mut intro" id="chat_intro" style="display:none">Public chat for everyone using My Ireland. Be kind and never share private data such as bank details or addresses.</div><div id="chat_list" class="chat"></div><div class="composer"><input id="chat_in" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Write a message\u2026"><button class="sm go" id="chat_s">Send</button></div>';
+  w.innerHTML='<div class="chh"><b>Chat</b><button class="chx" id="chat_x" aria-label="Close chat">Close \u2715</button></div><div class="seg"><button data-ct="casa">\ud83c\udfe0 My house</button><button data-ct="geral">\ud83c\udf0d Everyone</button></div><div class="mut intro" id="chat_intro" style="display:none">Public chat for everyone using My Ireland. Be kind and never share private data such as bank details or addresses.</div><div id="chat_list" class="chat"></div><div class="composer"><input id="chat_in" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Write a message\u2026"><button class="sm go" id="chat_s">Send</button></div>';
   document.body.appendChild(f);document.body.appendChild(w);
-  f.onclick=function(){chatToggle(true)};$("chat_x").onclick=function(){try{history.back()}catch(e){chatToggle(false)}};
+  f.onclick=function(){if(chatOpen){try{history.back()}catch(e){chatToggle(false)}}else chatToggle(true)};$("chat_x").onclick=function(){try{history.back()}catch(e){chatToggle(false)}};
   Array.prototype.forEach.call(w.querySelectorAll("[data-ct]"),function(b){b.onclick=function(){chatTab=b.getAttribute("data-ct");chatPainted=false;chatTabs();chatPaint()}});
   var ci=$("chat_in");ci.oninput=function(){chatDraft=ci.value};ci.onkeydown=function(e){if(e.key==="Enter")sendChat()};$("chat_s").onclick=sendChat;
 }
-function chatSync(ok){chatInit();chatAvail=ok;if(!ok&&chatOpen)chatToggle(false);$("chatfab").style.display=ok&&!chatOpen?"":"none";chatBadge()}
+function chatSync(ok){chatInit();chatAvail=ok;if(!ok&&chatOpen)chatToggle(false);$("chatfab").style.display=ok?"":"none";chatBadge()}
 var TERMS_KEY="mi:terms:1";
 function termsGate(){
   var ok=false;try{ok=localStorage.getItem(TERMS_KEY)==="1"}catch(e){}
