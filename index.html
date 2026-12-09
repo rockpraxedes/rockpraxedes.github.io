@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://*.firebaseapp.com; frame-src 'self' blob: data: https://accounts.google.com https://*.firebaseapp.com; media-src 'self' blob: data:; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://*.firebaseapp.com https://api.frankfurter.dev; frame-src 'self' blob: data: https://accounts.google.com https://*.firebaseapp.com; media-src 'self' blob: data:; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>My Ireland</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#169B62">
@@ -1211,11 +1211,14 @@ var IE_DOCS=[["Passport","🛂"],["IRP card","🪪"],["Visa","📄"],["Health in
 function ieKey(){return "mi:ie:"+(user?user.uid:"local")}
 function ieGet(){
   if(!ieS){var o=null;try{o=JSON.parse(localStorage.getItem(ieKey())||"null")}catch(e){}
-    ieS={chk:(o&&o.chk)||{},docs:(o&&o.docs)||[],fx:(o&&+o.fx)||0};
-    if(db&&db.root&&user&&!ieLoading){ieLoading=true;db.collection("privado").doc(user.uid).get().then(function(sn){if(sn.exists){var d=sn.data();ieS={chk:d.chk||{},docs:d.docs||[],fx:+d.fx||0};try{localStorage.setItem(ieKey(),JSON.stringify(ieS))}catch(e){}rq()}}).catch(function(){})}}
+    ieS={chk:(o&&o.chk)||{},docs:(o&&o.docs)||[],fx:(o&&+o.fx)||0,fxd:(o&&o.fxd)||""};
+    if(db&&db.root&&user&&!ieLoading){ieLoading=true;db.collection("privado").doc(user.uid).get().then(function(sn){if(sn.exists){var d=sn.data();ieS={chk:d.chk||{},docs:d.docs||[],fx:+d.fx||0,fxd:d.fxd||""};try{localStorage.setItem(ieKey(),JSON.stringify(ieS))}catch(e){}rq()}}).catch(function(){})}}
   return ieS}
 function ieSave(){var o=ieGet();try{localStorage.setItem(ieKey(),JSON.stringify(o))}catch(e){}
   if(db&&db.root&&user)db.collection("privado").doc(user.uid).set(o).catch(function(){})}
+var IE_ISO={"€":"EUR","£":"GBP","$":"USD"},fxBusy=false,fxErr="";
+function ieFetchFx(force){var s=ieGet(),b=IE_ISO[cfg.cur];if(fxBusy||!b||(!force&&s.fxd===today()))return;fxBusy=true;fxErr="";
+  fetch("https://api.frankfurter.dev/v1/latest?base="+b+"&symbols=BRL").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){var n=j&&j.rates&&+j.rates.BRL;if(!(n>0))throw 0;s.fx=Math.round(n*10000)/10000;s.fxd=today();ieSave()}).catch(function(){fxErr="Couldn't get today's rate. Type it manually."}).then(function(){fxBusy=false;render()})}
 function ieNum(v){var n=parseFloat(String(v).replace(",","."));return isFinite(n)&&n>0?n:0}
 function ieR(n){return n.toLocaleString("en-IE",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function ieDays(d){return Math.round((new Date(d+"T12:00:00")-new Date(today()+"T12:00:00"))/864e5)}
@@ -1231,7 +1234,7 @@ function viewDocs(){var s=ieGet(),l=s.docs.slice().sort(function(a,b){return a.v
     return '<div class="rw"><div class="rw-m">'+ci([0,ic,"","#6f93c4"])+'<div class="rw-t"><div class="hd">'+esc(d.nome)+'</div><div class="mut">Expires '+br(d.venc)+' · '+st+'</div></div><button class="sm" data-dr="'+esc(d.id)+'">Remove</button></div></div>'}).join("")+'</div>';
   h+='<div class="dh">Add document</div><div class="card"><select id="dc_t">'+IE_DOCS.map(function(t){return '<option value="'+t[0]+'"'+(t[0]===ieDType?' selected':'')+'>'+t[1]+' '+t[0]+'</option>'}).join("")+'</select><input id="dc_n" placeholder="Name (optional)" style="margin-top:8px"><label>Expiry date</label><input id="dc_d" type="date"><button class="btn" id="dc_add">Save</button></div><button class="mrow" data-go="arq" style="margin-top:10px"><span class="mi-i">📁</span><span class="mi-t"><b>Keep the scan in Files</b><small>Upload a photo or PDF of the document</small></span><span class="chev">›</span></button>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'')}
-function viewFx(){var s=ieGet(),r=s.fx,c=esc(cfg.cur),h='<div class="mut intro">Compare prices and plan transfers. Type the rate you see in your bank or exchange app and update it whenever you want.</div><div class="card"><label>Rate: R$ for 1 '+c+'</label><input id="fx_r" inputmode="decimal" placeholder="0.00" value="'+(r?esc(String(r)):"")+'"></div>';
+function viewFx(){var s=ieGet(),r=s.fx,c=esc(cfg.cur);ieFetchFx(false);var h='<div class="mut intro">Compare prices and plan transfers. The rate is updated automatically once a day (reference rate, may differ from your bank). You can also type your own.</div><div class="card"><label>Rate: R$ for 1 '+c+'</label><input id="fx_r" inputmode="decimal" placeholder="0.00" value="'+(r?esc(String(r)):"")+'"><div class="row" style="margin-top:8px"><button class="sm go" id="fx_u">'+(fxBusy?"Updating…":"Update now")+'</button></div><div class="mut" style="margin-top:6px">'+(fxErr?esc(fxErr):s.fxd?"Updated "+br(s.fxd):"")+'</div></div>';
   if(!r)return h;
   var tot=items.filter(function(x){return isC(x)&&(x.data||"").slice(0,7)===today().slice(0,7)}).reduce(function(t,x){return t+(+x.valor||0)},0)/100;
   h+='<div class="card"><div class="row"><div style="flex:1"><label>'+c+'</label><input id="fx_a" inputmode="decimal" placeholder="0.00"></div><div style="flex:1"><label>R$</label><input id="fx_b" inputmode="decimal" placeholder="0.00"></div></div></div>';
@@ -1245,7 +1248,8 @@ function bindIe(v){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(dv)){msg="Choose the expiry date.";render();return}
     msg="";s.docs.push({id:"d"+Date.now(),tipo:tp,nome:(nm||tp).slice(0,60),venc:dv});ieSave();toast("Document saved ✅");render()}}
   each("[data-dr]",function(b){b.onclick=function(){var s=ieGet(),id=b.getAttribute("data-dr"),d=s.docs.filter(function(x){return x.id===id})[0];if(!d||!confirm("Remove "+d.nome+"?"))return;s.docs=s.docs.filter(function(x){return x.id!==id});ieSave();render()}});
-  var fr=$("fx_r");if(fr)fr.onchange=function(){ieGet().fx=ieNum(fr.value);ieSave();render()};
+  var fu=$("fx_u");if(fu)fu.onclick=function(){ieFetchFx(true)};
+  var fr=$("fx_r");if(fr)fr.onchange=function(){var s2=ieGet();s2.fx=ieNum(fr.value);s2.fxd=today();ieSave();render()};
   var fa=$("fx_a"),fb=$("fx_b"),rt=ieGet().fx;
   if(fa&&fb&&rt){fa.oninput=function(){var n=ieNum(fa.value);fb.value=n?(n*rt).toFixed(2):""};fb.oninput=function(){var n=ieNum(fb.value);fa.value=n?(n/rt).toFixed(2):""}}
 }
