@@ -1210,7 +1210,7 @@ function render(){
       msg="";tab="inicio";parts=null;save(data,"Saved ✅");setWho(me?gkey(me):whos[0]);if(!db)return;render();
     };
   }
-  if(tab==="avisos"){
+  if(tab==="avisos"&&avView==="board"){
     each("[data-nt]",function(b){b.onclick=function(){ntype=b.getAttribute("data-nt");each("[data-nt]",function(x){x.className=(x.getAttribute("data-nt")===ntype?"on":"")});$("n_t").placeholder=ntype==="lista"?"e.g. milk, bread, washing-up liquid":"Write a notice or reminder…"}});
     each("[data-nopt]",function(b){b.onclick=function(){ntxt=$("n_t").value;nopt=!nopt;render()}});
     var pp=$("n_pin");if(pp)pp.onclick=function(){npin=!npin;pp.className="chip"+(npin?" on":"")};
