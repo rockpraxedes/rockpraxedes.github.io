@@ -12,11 +12,13 @@ self.addEventListener("fetch", e => {
   if (r.method !== "GET") return;
   const same = u.origin === location.origin;
   if (!same && u.hostname !== "www.gstatic.com") return;
+  if (r.headers.has("range")) return;
   e.respondWith(caches.open(V).then(async c => {
     const hit = await c.match(r);
-    const net = fetch(r).then(res => { if (res && (res.ok || res.type === "opaque")) c.put(r, res.clone()); return res; });
-    if (same) return net.catch(() => hit);
-    return hit || net.catch(() => hit);
+    const net = fetch(r).then(res => { if (res && ((res.ok && res.status === 200) || res.type === "opaque")) c.put(r, res.clone()); return res; });
+    const fallback = () => hit || (r.mode === "navigate" ? c.match("index.html") : null) || Response.error();
+    if (same) return net.catch(fallback);
+    return hit || net.catch(fallback);
   }));
 });
 self.addEventListener("notificationclick", e => {

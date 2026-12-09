@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://*.firebaseapp.com; frame-src https://accounts.google.com https://*.firebaseapp.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#169B62">
 <title>Admin · My Ireland</title>
@@ -50,7 +50,7 @@ function authErr(e){var c=e&&e.code||"";
   return "Could not sign in ("+(c||(e&&e.message)||"error")+").";
 }
 
-var tab="painel",user=null,needAuth=false,notAdmin=false,adminOk=false,msg="",authMsg="",q="",flt="",perfis=[],perfisOk=false,mig="",migBusy=false,auth=null,f=null,started=false,msgs=[],msgsOk=false,chatG=[];
+var tab="painel",user=null,needAuth=false,notAdmin=false,adminOk=false,msg="",authMsg="",q="",flt="",perfis=[],perfisOk=false,auth=null,f=null,started=false,msgs=[],msgsOk=false,chatG=[];
 function nm(p){return p.nomeCompleto||p.nome||p.email||"—"}
 function emailOf(uid){var p=perfis.filter(function(x){return x.id===uid})[0];return p?(p.email||""):""}
 $("rodape").textContent="Copyright Sergio Praxedes - My Ireland v"+(typeof APP_VERSION==="undefined"?"?":APP_VERSION);
@@ -128,25 +128,8 @@ function viewSistema(){
   var h='<div class="dh">About</div><div class="card"><div class="kv"><span>Version</span><span>v'+esc(typeof APP_VERSION==="undefined"?"?":APP_VERSION)+'</span></div><div class="kv"><span>Firebase project</span><span>'+esc(FIREBASE_CONFIG.projectId||"—")+'</span></div><div class="kv"><span>Address</span><span>'+esc(location.host)+'</span></div><div class="kv"><span>Administrator</span><span>'+esc(user.email||"")+'</span></div></div>';
   h+='<div class="dh">Privacy</div><div class="card"><div class="mut">Each house is private to its members. This area only shows accounts, houses, who is in each one and last access. It cannot see expenses, notices, files or people of any house.</div></div>';
   h+='<div class="dh">Maintenance</div><div class="lst"><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Clear cache on this device</div><div class="mut">Forces the app to download the latest version</div></div><button class="sm" id="a_cache">Clear</button></div></div></div>';
-  h+='<div class="dh">Move old data into a house</div><div class="card"><div class="mut">One-time tool for the data kept before houses existed. It copies expenses, bin, notices, recurring bills and settings into <b>your current house</b>. Uploaded files are not copied.</div><label>Old group code</label><input id="mg_g" placeholder="old group code" autocomplete="off"><button class="btn" id="mg_go"'+(migBusy?' disabled':'')+'>Copy old data into my house</button>'+(mig?'<div class="mut" style="margin-top:10px">'+esc(mig)+'</div>':'')+'</div>';
   h+='<button class="sm" id="g_out" style="margin:4px 0 12px">Sign out</button>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
-}
-function migrar(){
-  var g=$("mg_g").value.trim().replace(/[\/\s]/g,"");if(!g){msg="Enter the old group code.";render();return}
-  var me=perfis.filter(function(p){return p.id===user.uid})[0];
-  if(!me||!me.casaId){msg="Open the app first and create or join your house.";render();return}
-  if(!confirm("Copy the old data into your current house? Records with the same ID are overwritten."))return;
-  var src=f.collection("grupos").doc(g),dst=f.collection("casas").doc(me.casaId),cols=["lancamentos","historico","notas","fixas"],ops=[],nArq=0;
-  msg="";migBusy=true;mig="Copying…";render();
-  Promise.all(cols.map(function(c){return src.collection(c).get()})).then(function(rs){
-    rs.forEach(function(sn,i){sn.docs.forEach(function(d){ops.push([dst.collection(cols[i]).doc(d.id),d.data()])})});
-    var i=0;return new Promise(function(ok,err){(function next(){if(i>=ops.length){ok();return}var b=f.batch();ops.slice(i,i+400).forEach(function(o){b.set(o[0],o[1])});i+=400;b.commit().then(next).catch(err)})()});
-  }).then(function(){return src.collection("config").doc("main").get()}).then(function(s){if(s.exists)return dst.collection("config").doc("main").set(s.data())})
-  .then(function(){return src.collection("arquivos").get()}).then(function(sn){nArq=sn.size;return src.collection("admin").doc("acesso").get()})
-  .then(function(s){var v=((s.exists&&s.data().vinculos)||[]).filter(function(x){return x.email===(user.email||"").toLowerCase()})[0];if(v&&v.pid)return dst.collection("membros").doc(user.uid).set({pid:v.pid},{merge:true})})
-  .then(function(){migBusy=false;mig="Done: "+ops.length+" records copied."+(nArq?" "+nArq+" uploaded file(s) were not copied: upload them again inside the house.":"")+" Open the app and check it before deleting the old data.";render()})
-  .catch(function(e){migBusy=false;mig="";msg="Error: "+(e&&e.message);render()});
 }
 
 function bind(v){
@@ -158,7 +141,6 @@ function bind(v){
   on("[data-flt]",function(b){b.onclick=function(){flt=b.getAttribute("data-flt");render()}});
   var uq=$("u_q");if(uq)uq.oninput=function(){q=uq.value;var p=uq.selectionStart;render();var n=$("u_q");n.focus();n.setSelectionRange(p,p)};
   var cc=$("a_cache");if(cc)cc.onclick=function(){var p=[];if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}));if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}));Promise.all(p).then(function(){toast("Cache cleared");setTimeout(function(){location.reload()},700)})};
-  var mg=$("mg_go");if(mg)mg.onclick=migrar;
   on("[data-mr]",function(b){b.onclick=function(){var id=b.getAttribute("data-mr"),m=msgs.filter(function(x){return x.id===id})[0];if(m)f.collection("mensagens").doc(id).update({lida:!m.lida})}});
   on("[data-mrp]",function(b){b.onclick=function(){var id=b.getAttribute("data-mrp"),t=v.querySelector('[data-rt="'+id+'"]'),tx=t&&t.value.trim();if(!tx){toast("Write the reply first");return}f.collection("mensagens").doc(id).update({resposta:tx.slice(0,2000),respondidaEm:Date.now(),lida:true}).then(function(){toast("Reply sent")})}});
   on("[data-md]",function(b){b.onclick=function(){if(confirm("Delete this message?"))f.collection("mensagens").doc(b.getAttribute("data-md")).delete()}});
