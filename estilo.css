@@ -355,3 +355,5 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ac);back
 .more{font-size:9.5px;color:var(--mut);text-align:center;font-weight:600}
 .cell:focus-visible{outline:2px solid var(--ac)}
 @media(min-width:520px){.chp,.more{font-size:11px;padding:1px 5px}.cell{min-height:100px}}
+.rw-m .ck.nbx{flex:none;width:auto;padding:2px}
+.rw.done .nbx i{background:var(--ac);border-color:var(--ac)}

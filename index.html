@@ -365,26 +365,27 @@ function sheetItem(id){
 function noteLab(n){return n.lista?(n.feito?"Back on the list":"Mark as bought"):(n.feito?"Reopen":"Mark as done")}
 function sheetNota(id){
   var n=notas.filter(function(i){return i.id===id})[0];if(!n)return;
-  var au=P(n.autor),pa=n.para?P(n.para):null;
+  var au=P(n.autor),pa=pnames(n);
   var h='<div class="sh-h"><span class="ci xl" style="--c:'+(n.lista?"var(--ac2)":"var(--ac)")+'">'+(n.lista?"🛒":n.fixado?"📌":"📝")+'</span><div><div class="mut">'+(n.lista?"Shopping list item":"Notice")+(n.fixado?" · pinned":"")+'</div><span class="tg'+(n.feito?"":" bad")+'">'+(n.feito?(n.lista?"Bought":"Done"):"Pending")+'</span></div></div>';
   h+='<div class="card" style="padding:14px"><div class="nt" style="font-size:16px">'+esc(n.texto)+'</div></div>';
-  h+='<div class="kvs">'+(au?'<div><span>Written by</span><b>'+esc(au.nome)+'</b></div>':'')+'<div><span>For</span><b>'+(pa?esc(pa.nome):"Everyone")+'</b></div>'+(n.data?'<div><span>Date</span><b>'+esc(longDate(n.data))+'</b></div>':'')+(n.imp?'<div><span>Priority</span><b>⭐ Important</b></div>':'')+(n.criado?'<div><span>Created on</span><b>'+esc(dt(n.criado))+'</b></div>':'')+'</div>';
+  h+='<div class="kvs">'+(au?'<div><span>Written by</span><b>'+esc(au.nome)+'</b></div>':'')+'<div><span>For</span><b>'+(pa?esc(pa):"Everyone")+'</b></div>'+(n.data?'<div><span>Date</span><b>'+esc(longDate(n.data))+'</b></div>':'')+(n.imp?'<div><span>Priority</span><b>⭐ Important</b></div>':'')+(n.criado?'<div><span>Created on</span><b>'+esc(dt(n.criado))+'</b></div>':'')+'</div>';
   h+='<button class="btn" data-x="ok" style="margin-top:0">'+(n.feito?"↺ ":"✓ ")+noteLab(n)+'</button><div class="row" style="margin-top:8px"><button class="sm" data-x="ed">✏️ Edit</button><button class="sm" data-x="pin">'+(n.fixado?"Unpin":"📌 Pin")+'</button><button class="sm" data-x="del">Delete</button></div>';
   openSheet(h,function(o){o.querySelector('[data-x="ed"]').onclick=function(){sheetNotaEdit(id)};o.querySelector('[data-x="ok"]').onclick=function(){closeSheet();toggleNota(id)};o.querySelector('[data-x="pin"]').onclick=function(){closeSheet();togglePin(id)};o.querySelector('[data-x="del"]').onclick=function(){closeSheet();removeNota(id)}});
 }
 function sheetNotaEdit(id){
   var n=notas.filter(function(i){return i.id===id})[0];if(!n)return;
-  var act=cfg.pessoas.filter(function(p){return p.ativo!==false||p.id===n.para});
+  var sel=pl(n).slice(),act=cfg.pessoas.filter(function(p){return p.ativo!==false||sel.indexOf(p.id)>-1});
   var h='<div class="sh-h"><span class="ci xl" style="--c:'+(n.lista?"var(--ac2)":"var(--ac)")+'">✏️</span><div><div class="hd" style="font-size:17px">'+(n.lista?"Edit shopping list item":"Edit notice")+'</div></div></div>';
   h+='<label>'+(n.lista?"Items (one per line)":"Text")+'</label><textarea id="e_t" rows="5" style="width:100%">'+esc(n.texto)+'</textarea>';
-  h+='<div class="row" style="margin-top:8px"><div><label>Date (optional)</label><input id="e_d" type="date" value="'+esc(n.data||"")+'"></div><div><label>Who for</label><select id="e_p"><option value="">Everyone</option>'+act.map(function(p){return '<option value="'+esc(p.id)+'"'+(p.id===n.para?" selected":"")+'>'+esc(p.nome)+'</option>'}).join("")+'</select></div></div>';
+  h+='<div class="row" style="margin-top:8px"><div><label>Date (optional)</label><input id="e_d" type="date" value="'+esc(n.data||"")+'"></div></div><label>Who for</label>'+whoPick(sel,act);
   if(!n.lista)h+='<label>Important</label><select id="e_i"><option value="">No</option><option value="1"'+(n.imp?" selected":"")+'>⭐ Yes: show on Home with a countdown</option></select>';
   h+='<button class="btn" data-x="sv">Save changes</button><div class="row" style="margin-top:8px"><button class="sm" data-x="cx">Cancel</button></div>';
   openSheet(h,function(o){
+    bindWho(o,sel);
     o.querySelector('[data-x="cx"]').onclick=function(){sheetNota(id)};
     o.querySelector('[data-x="sv"]').onclick=function(){
       var tx=o.querySelector("#e_t").value.trim();if(!tx){toast("Please write something");return}
-      var upd={texto:tx,data:o.querySelector("#e_d").value||"",para:o.querySelector("#e_p").value||""};var ei=o.querySelector("#e_i");if(ei)upd.imp=!!ei.value;
+      var upd={texto:tx,data:o.querySelector("#e_d").value||""};Object.assign(upd,paraF(sel));var ei=o.querySelector("#e_i");if(ei)upd.imp=!!ei.value;
       logAct("nota_editada",descAny(Object.assign({},n,upd)));closeSheet();
       if(db){db.collection("notas").doc(id).update(upd).then(function(){toast("Saved ✅")}).catch(function(){msg="You don't have permission.";render()})}else{Object.assign(n,upd);toast("Saved ✅");render()}
     };
@@ -515,30 +516,42 @@ function saveNota(d){
 }
 function toggleNota(id){
   var n=notas.filter(function(i){return i.id===id})[0];if(!n)return;logAct(n.feito?"nota_reaberta":"nota_feita",descAny(n));
-  if(db){db.collection("notas").doc(id).update(n.lista?{feito:!n.feito,chk:n.feito?[]:lines(n)}:{feito:!n.feito}).catch(function(){msg="You don't have permission.";render()})}else{n.feito=!n.feito;render()}
+  var u=n.lista?{feito:!n.feito,chk:n.feito?[]:lines(n)}:{feito:!n.feito};ntouch[id]=1;Object.assign(n,u);render();
+  if(db)db.collection("notas").doc(id).update(u).catch(function(){msg="You don't have permission.";render()})
 }
-function removeNota(id){
-  var n=notas.filter(function(i){return i.id===id})[0];if(!n)return;logAct("apagou_nota",descAny(n));
+function removeNota(id,skip){
+  var n=notas.filter(function(i){return i.id===id})[0];if(!n)return;
+  if(!skip&&!confirm("Delete this "+(n.lista?"shopping list":"notice")+"? You can restore it later from the Bin."))return;
+  logAct("apagou_nota",descAny(n));
   var rec=Object.assign({},n);delete rec.id;rec.apagadoEm=Date.now();rec.apagadoPor=me||"";
   if(db){db.collection("historico").add(rec).then(function(r2){return db.collection("notas").doc(id).delete().then(function(){toast("Deleted · kept in the Bin",function(){undoDel("notas",rec,r2.id)})})}).catch(function(){msg="You don't have permission to delete.";render()})}
   else{notas=notas.filter(function(i){return i.id!==id});rec.id="h"+Date.now();hist.unshift(rec);render()}
 }
-function visNote(n){return !n.para||!me||n.para===me||n.autor===me}
+function pl(n){return Array.isArray(n.paras)?n.paras:(n.para?[n.para]:[])}
+function pnames(n){return pl(n).map(function(i){return P(i)?P(i).nome:""}).filter(Boolean).join(", ")}
+function pkey(a){return a.slice().sort().join(",")}
+function paraF(a){return {paras:a.slice(),para:a[0]||""}}
+function whoPick(sel,act){return '<div class="chips" data-wp="1"><button type="button" class="chip'+(sel.length?"":" on")+'" data-wpa="1">Everyone</button>'+act.map(function(p){return '<button type="button" class="chip'+(sel.indexOf(p.id)>-1?" on":"")+'" data-wpi="'+esc(p.id)+'">'+esc(p.nome)+'</button>'}).join("")+'</div><div class="mut" style="margin-top:4px">Tap one or more people. None selected = everyone.</div>'}
+function bindWho(root,sel){var box=root.querySelector("[data-wp]");if(!box)return;var paint=function(){Array.prototype.forEach.call(box.querySelectorAll("[data-wpi]"),function(b){b.className="chip"+(sel.indexOf(b.getAttribute("data-wpi"))>-1?" on":"")});box.querySelector("[data-wpa]").className="chip"+(sel.length?"":" on")};
+  box.onclick=function(e){var b=e.target.closest("button");if(!b)return;if(b.hasAttribute("data-wpa"))sel.length=0;else{var id=b.getAttribute("data-wpi"),i=sel.indexOf(id);if(i>-1)sel.splice(i,1);else sel.push(id)}paint()}}
+var ntouch={},npara=[];
+function visNote(n){var p=pl(n);return !p.length||!me||p.indexOf(me)>-1||n.autor===me}
 function visH(x){return x.tipo==="nota"?visNote(x):visX(x)}
 function lines(n){return String(n.texto||"").split("\n").map(function(s){return s.trim()}).filter(Boolean)}
 function listHtml(n){var ck=n.chk||[];return '<div class="cl">'+lines(n).map(function(s,i){var on=n.feito||ck.indexOf(s)>-1;return '<button class="ck'+(on?" on":"")+'" data-ck="'+esc(n.id)+'|'+i+'"><i>'+(on?"✓":"")+'</i><span>'+esc(s)+'</span></button>'}).join("")+'</div>'}
 function removeLine(id,i){var n=notas.filter(function(x){return x.id===id})[0];if(!n)return;var ls=lines(n),s=ls[i];if(s==null)return;
-  if(ls.length===1){removeNota(id);return}
+  if(!confirm("Remove \""+s+"\" from the list?"))return;
+  if(ls.length===1){removeNota(id,true);return}
   var rest=ls.filter(function(l,j){return j!==i}),ck=(n.chk||[]).filter(function(c){return c!==s||rest.indexOf(s)>-1}),upd={texto:rest.join("\n"),chk:ck,feito:rest.every(function(l){return ck.indexOf(l)>-1})};
   logAct("nota_editada",descAny(Object.assign({},n,upd)));
   if(db){db.collection("notas").doc(id).update(upd).catch(function(){msg="You don't have permission.";render()})}else{Object.assign(n,upd);render()}}
-function listBlock(n){var ck=n.chk||[],ls=lines(n),pa=n.para?P(n.para):null,meta=[];
-  if(pa)meta.push('for <b>'+esc(pa.nome)+'</b>');if(n.data)meta.push(esc(dlabel(n.data)));if(n.fixado)meta.push('<span class="tg">pinned</span>');
+function listBlock(n){var ck=n.chk||[],ls=lines(n),pa=pnames(n),meta=[];
+  if(pa)meta.push('for <b>'+esc(pa)+'</b>');if(n.data)meta.push(esc(dlabel(n.data)));if(n.fixado)meta.push('<span class="tg">pinned</span>');
   return (meta.length?'<div class="mut" style="margin:0 4px 6px">'+meta.join(" · ")+'</div>':'')+'<div class="lst">'+ls.map(function(s,i){var on=n.feito||ck.indexOf(s)>-1;return '<div class="rw"><div class="rw-m"><button class="ck'+(on?" on":"")+'" data-ck="'+esc(n.id)+'|'+i+'"><i>'+(on?"✓":"")+'</i><span>'+esc(s)+'</span></button><button class="ib" data-lx="'+esc(n.id)+'|'+i+'" aria-label="Remove item">✕</button></div></div>'}).join("")+'<div class="nact" style="padding-top:10px"><button class="sm'+(n.feito?"":" go")+'" data-nk="'+esc(n.id)+'">'+(n.feito?"↺ ":"✓ ")+noteLab(n)+'</button><button class="sm" data-sn="'+esc(n.id)+'">✏️ Edit</button><button class="sm" data-npn="'+esc(n.id)+'">'+(n.fixado?"Unpin":"Pin")+'</button><button class="sm ghost" data-ndl="'+esc(n.id)+'">Delete list</button></div></div>'}
 function toggleLine(id,i){var n=notas.filter(function(x){return x.id===id})[0];if(!n)return;var ls=lines(n),s=ls[i];if(s==null)return;
   var ck=(n.chk||[]).slice(),j=ck.indexOf(s);if(j>-1)ck.splice(j,1);else ck.push(s);
-  var upd={chk:ck,feito:ls.every(function(l){return ck.indexOf(l)>-1})};
-  if(db){db.collection("notas").doc(id).update(upd).catch(function(){msg="You don't have permission.";render()})}else{Object.assign(n,upd);render()}}
+  var upd={chk:ck,feito:ls.every(function(l){return ck.indexOf(l)>-1})};ntouch[id]=1;Object.assign(n,upd);render();
+  if(db)db.collection("notas").doc(id).update(upd).catch(function(){msg="You don't have permission.";render()})}
 function appendList(t,ls){var upd={texto:lines(t).concat(ls).join("\n")};logAct("nota_editada",descAny(Object.assign({},t,upd)));
   if(db){db.collection("notas").doc(t.id).update(upd).then(function(){toast("Added to the list ✅")}).catch(function(){msg="You don't have permission.";render()})}else{Object.assign(t,upd);toast("Added to the list ✅");render()}}
 function nBadge(){var td=today(),c=0;notas.forEach(function(x){if(!x.feito&&!x.lista&&visNote(x)&&x.data&&x.data<=td)c++});return c}
@@ -560,21 +573,21 @@ function cdD(dv){
   return '<div class="cd '+c+'"><b>'+b+'</b><small>'+s+'</small></div>';
 }
 function noteCard(n){
-  var au=P(n.autor),pa=n.para?P(n.para):null,bd="";
-  var meta=[];if(au)meta.push(esc(au.nome)+(pa?' → <b>'+esc(pa.nome)+'</b>':''));else if(pa)meta.push('for <b>'+esc(pa.nome)+'</b>');if(n.data)meta.push(esc(dlabel(n.data)));
+  var au=P(n.autor),pa=pnames(n),bd="";
+  var meta=[];if(au)meta.push(esc(au.nome)+(pa?' → <b>'+esc(pa)+'</b>':''));else if(pa)meta.push('for <b>'+esc(pa)+'</b>');if(n.data)meta.push(esc(dlabel(n.data)));
   if(n.fixado)meta.push('<span class="tg">pinned</span>');if(n.imp)meta.push('<span class="tg">⭐ important</span>');
-  var body=n.lista?'<div class="rw-t">'+(meta.length?'<div class="mut">'+meta.join(" · ")+'</div>':'')+listHtml(n)+'</div><button class="ib" data-sn="'+esc(n.id)+'" aria-label="Details">›</button>':'<div class="rw-t clk" data-sn="'+esc(n.id)+'"><div class="nt">'+esc(n.texto)+'</div><div class="mut">'+meta.join(" · ")+(bd?" "+bd:"")+'</div></div>';
+  var body=n.lista?'<div class="rw-t">'+(meta.length?'<div class="mut">'+meta.join(" · ")+'</div>':'')+listHtml(n)+'</div><button class="ib" data-sn="'+esc(n.id)+'" aria-label="Details">›</button>':'<button class="ck nbx'+(n.feito?" on":"")+'" data-nk="'+esc(n.id)+'" aria-label="Mark as done"><i>'+(n.feito?"✓":"")+'</i></button><div class="rw-t clk" data-sn="'+esc(n.id)+'"><div class="nt">'+esc(n.texto)+'</div><div class="mut">'+meta.join(" · ")+(bd?" "+bd:"")+'</div></div>';
   return '<div class="rw note'+(n.feito?" done":"")+'"><div class="rw-m">'+cdBlock(n)+body+'</div><div class="nact"><button class="sm'+(n.feito?"":" go")+'" data-nk="'+esc(n.id)+'">'+(n.feito?"↺ ":"✓ ")+noteLab(n)+'</button><button class="sm" data-npn="'+esc(n.id)+'">'+(n.fixado?"Unpin":"Pin")+'</button><button class="sm ghost" data-ndl="'+esc(n.id)+'">Delete</button></div></div>';
 }
 function viewAvisos(){
   var act=cfg.pessoas.filter(function(p){return p.ativo!==false});
   var h='<div class="card"><div class="seg" style="margin-bottom:10px"><button data-nt="aviso" class="'+(ntype==="aviso"?"on":"")+'">Notice</button><button data-nt="lista" class="'+(ntype==="lista"?"on":"")+'">Shopping list</button></div><div class="cmp"><input id="n_t" enterkeyhint="send" placeholder="'+(ntype==="lista"?"Add items: milk, bread, eggs":"Write a notice or reminder…")+'" value="'+esc(ntxt)+'"><button class="sm go" id="n_s">+ Add</button></div><div class="chips" style="margin-top:10px"><button class="chip'+(npin?" on":"")+'" id="n_pin">📌 Pin to top</button><button class="chip'+(nimp?" on":"")+'" id="n_imp">⭐ Important</button><button class="chip'+(nopt?" on":"")+'" data-nopt="1">📅 Date and recipient</button></div>';
-  if(nopt)h+='<div class="row" style="margin-top:2px"><div><label>Date (optional)</label><input id="n_d" type="date"></div><div><label>Who for</label><select id="n_p"><option value="">Everyone</option>'+act.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.nome)+'</option>'}).join("")+'</select></div></div>';
+  if(nopt)h+='<div class="row" style="margin-top:2px"><div><label>Date (optional)</label><input id="n_d" type="date"></div><div></div></div><label>Who for</label>'+whoPick(npara,act);
   h+='<div class="mut" style="margin-top:8px">'+hq("nopts")+' '+(ntype==="lista"?"Each item is its own row: tick it when bought, ✕ removes it. Add several at once by separating them with commas.":"Notices can have a date and a recipient. When it's sorted, tap “Mark as done”.")+'</div></div>';
-  var mineF=function(n){return visNote(n)&&(!nmine||n.autor===me||n.para===me)};
+  var mineF=function(n){return visNote(n)&&(!nmine||n.autor===me||pl(n).indexOf(me)>-1)};
   var cP=notas.filter(function(n){return !n.feito&&mineF(n)}).length,cF=notas.filter(function(n){return n.feito&&mineF(n)}).length;
   h+='<div class="chips" style="margin-bottom:4px">'+[["pend","Pending ("+cP+")"],["feitas","Completed ("+cF+")"],["todas","All"]].map(function(f){return '<button class="chip'+(nf===f[0]?" on":"")+'" data-nf="'+f[0]+'">'+f[1]+'</button>'}).join("")+'<button class="chip'+(nmine?" on":"")+'" id="n_me">Just mine</button></div>';
-  var l=notas.filter(function(n){return (nf==="todas"||(nf==="feitas"?n.feito:!n.feito))&&mineF(n)});
+  var l=notas.filter(function(n){return (nf==="todas"||(nf==="feitas"?n.feito:(!n.feito||ntouch[n.id])))&&mineF(n)});
   var byC=function(a,b){return (b.criado||0)-(a.criado||0)};
   var lista=l.filter(function(n){return n.lista}).sort(byC),fix=l.filter(function(n){return !n.lista&&n.fixado&&!n.data}).sort(byC),
       dated=l.filter(function(n){return !n.lista&&n.data}).sort(function(a,b){return a.data.localeCompare(b.data)||byC(a,b)}),
@@ -620,8 +633,8 @@ function calItems(d){var o=[],h=hols(+d.slice(0,4))[d];
   var m=mealList(d);if(m.length)o.push({k:"meal",m:m,t:m.map(function(r,i){return r.n||"Meal "+(i+1)}).join(", "),h:""});
   o.forEach(function(it,i){it.i=i});return o}
 function itSub(it){
-  if(it.k==="ev"){var e=it.e,pp=e.para&&P(e.para)?" · "+P(e.para).nome:"";return (it.h?it.h+(it.hf?"–"+it.hf:""):"All day")+(e.rec?" · 🔁":"")+pp}
-  if(it.k==="note"){var pa=it.n.para&&P(it.n.para);return (it.n.lista?"Shopping list":"Notice")+(it.done?" · done":"")+(pa?" · "+pa.nome:"")}
+  if(it.k==="ev"){var e=it.e,pp=pnames(e)?" · "+pnames(e):"";return (it.h?it.h+(it.hf?"–"+it.hf:""):"All day")+(e.rec?" · 🔁":"")+pp}
+  if(it.k==="note"){var pa=pnames(it.n);return (it.n.lista?"Shopping list":"Notice")+(it.done?" · done":"")+(pa?" · "+pa:"")}
   if(it.k==="bill")return fmt(it.f.valor)+" · recurring bill";
   if(it.k==="hol")return "Public holiday";
   return "Menu"}
@@ -637,9 +650,9 @@ function openItem(it,d){if(!it)return;
   if(it.k==="ev")sheetEvView(it.id,d);else if(it.k==="note")sheetNota(it.id);else if(it.k==="bill")sheetBill(it.f,d);else if(it.k==="hol")sheetHol(it.t,d);else openDay(d)}
 function openItemAt(d,i){openItem(calItems(d)[i],d)}
 function sheetEvView(id,d){
-  var e=evs.filter(function(x){return x.id===id})[0];if(!e)return;var pa=e.para&&P(e.para),au=P(e.autor),od=d||e.data,RC={d:"Every day",w:"Every week",m:"Every month",y:"Every year"};
+  var e=evs.filter(function(x){return x.id===id})[0];if(!e)return;var pa=pnames(e),au=P(e.autor),od=d||e.data,RC={d:"Every day",w:"Every week",m:"Every month",y:"Every year"};
   var h='<div class="sh-h"><span class="ci xl" style="--c:var(--ac)">📅</span><div><div class="mut">Event'+(e.imp?' · ⭐ important':'')+'</div><div class="hd" style="font-size:17px">'+esc(e.titulo)+'</div></div></div>';
-  h+='<div class="kvs"><div><span>Date</span><b>'+esc(longDate(od))+'</b></div><div><span>Time</span><b>'+esc(e.dia||!e.hora?"All day":e.hora+(e.fim?" – "+e.fim:""))+'</b></div>'+(e.rec?'<div><span>Repeats</span><b>'+RC[e.rec]+(e.ate?" until "+esc(dlabel(e.ate)):"")+'</b></div>':'')+'<div><span>For</span><b>'+(pa?esc(pa.nome):"Everyone")+'</b></div>'+(au?'<div><span>Added by</span><b>'+esc(au.nome)+'</b></div>':'')+'</div>';
+  h+='<div class="kvs"><div><span>Date</span><b>'+esc(longDate(od))+'</b></div><div><span>Time</span><b>'+esc(e.dia||!e.hora?"All day":e.hora+(e.fim?" – "+e.fim:""))+'</b></div>'+(e.rec?'<div><span>Repeats</span><b>'+RC[e.rec]+(e.ate?" until "+esc(dlabel(e.ate)):"")+'</b></div>':'')+'<div><span>For</span><b>'+(pa?esc(pa):"Everyone")+'</b></div>'+(au?'<div><span>Added by</span><b>'+esc(au.nome)+'</b></div>':'')+'</div>';
   if(e.det)h+='<div class="card" style="padding:12px 14px"><div class="mut">Details</div><div class="nt" style="margin-top:4px">'+esc(e.det)+'</div></div>';
   h+='<div class="row"><button class="sm go" data-x="ed">✏️ Edit</button><button class="sm" data-x="dl">Delete</button><button class="sm" data-x="bk">‹ Day</button></div>';
   openSheet(h,function(o){o.querySelector('[data-x="ed"]').onclick=function(){sheetEvForm(id,od)};o.querySelector('[data-x="dl"]').onclick=function(){delEv(id)};o.querySelector('[data-x="bk"]').onclick=function(){closeSheet();openDay(od)}})}
@@ -718,18 +731,18 @@ function delEv(id){
   closeSheet();openDay(e.data)}
 function sheetEvForm(id,d0){
   var e=id?evs.filter(function(x){return x.id===id})[0]:null;if(id&&!e)return;
-  var act=cfg.pessoas.filter(function(p){return p.ativo!==false||(e&&p.id===e.para)}),dia=e?!!e.dia:false,imp=e?!!e.imp:false,d=e?e.data:(d0||today());
+  var sel=e?pl(e).slice():[],act=cfg.pessoas.filter(function(p){return p.ativo!==false||sel.indexOf(p.id)>-1}),dia=e?!!e.dia:false,imp=e?!!e.imp:false,d=e?e.data:(d0||today());
   var h='<div class="sh-h"><span class="ci xl" style="--c:var(--ac)">📅</span><div><div class="hd" style="font-size:17px">'+(e?"Edit event":"New event")+'</div></div></div>';
   h+='<label style="margin-top:0">Title</label><input id="ev_t" maxlength="120" placeholder="e.g. Boiler service" value="'+esc(e?e.titulo:"")+'">';
   h+='<div class="row"><div><label>Date</label><input id="ev_d" type="date" value="'+esc(d)+'"></div><div><label>Repeat</label><select id="ev_r">'+[["","Does not repeat"],["d","Every day"],["w","Every week"],["m","Every month"],["y","Every year"]].map(function(r){return '<option value="'+r[0]+'"'+((e&&e.rec||"")===r[0]?" selected":"")+'>'+r[1]+'</option>'}).join("")+'</select></div></div>';
   h+='<div class="chips" style="margin-top:10px"><button type="button" class="chip'+(dia?" on":"")+'" id="ev_ad">☀️ All day</button><button type="button" class="chip'+(imp?" on":"")+'" id="ev_im">⭐ Important</button></div>';
   h+='<div class="row" id="ev_tm" style="display:'+(dia?"none":"flex")+'"><div><label>Starts</label><input id="ev_h" type="time" value="'+esc(e?(e.hora||""):"09:00")+'"></div><div><label>Ends (optional)</label><input id="ev_f" type="time" value="'+esc(e?(e.fim||""):"")+'"></div></div>';
   h+='<div id="ev_ur" style="display:'+(e&&e.rec?"block":"none")+'"><label>Repeat until (optional)</label><input id="ev_u" type="date" value="'+esc(e?(e.ate||""):"")+'"></div>';
-  h+='<label>Who for</label><select id="ev_p"><option value="">Everyone</option>'+act.map(function(p){return '<option value="'+esc(p.id)+'"'+(e&&p.id===e.para?" selected":"")+'>'+esc(p.nome)+'</option>'}).join("")+'</select>';
+  h+='<label>Who for</label>'+whoPick(sel,act);
   h+='<label>Details (optional)</label><textarea id="ev_n" rows="2" maxlength="500" style="width:100%">'+esc(e?(e.det||""):"")+'</textarea>';
   h+='<button class="btn" data-x="sv">'+(e?"Save changes":"Save event")+'</button><div class="row" style="margin-top:8px"><button class="sm" data-x="cx">Cancel</button>'+(e?'<button class="sm" data-x="dl">Delete</button>':'')+'</div>';
   openSheet(h,function(o){
-    var g=function(s){return o.querySelector(s)};
+    var g=function(s){return o.querySelector(s)};bindWho(o,sel);
     g("#ev_ad").onclick=function(){dia=!dia;g("#ev_ad").className="chip"+(dia?" on":"");g("#ev_tm").style.display=dia?"none":"flex"};
     g("#ev_im").onclick=function(){imp=!imp;g("#ev_im").className="chip"+(imp?" on":"")};
     g("#ev_r").onchange=function(){g("#ev_ur").style.display=g("#ev_r").value?"block":"none"};
@@ -741,15 +754,16 @@ function sheetEvForm(id,d0){
       if(!dia&&!hr)dia=true;
       if(!dia&&fm&&fm<=hr){toast("The end must be after the start");return}
       if(rc&&un&&un<dv){toast("“Repeat until” is before the date");return}
-      saveEv(id,{tipo:"evento",titulo:ti.slice(0,120),data:dv,hora:dia?"":hr,fim:dia?"":fm,dia:dia,rec:rc,ate:rc?un:"",para:g("#ev_p").value||"",imp:imp,det:g("#ev_n").value.trim().slice(0,500),autor:e?e.autor:myAutor(),criado:e?e.criado:Date.now()})};
+      saveEv(id,{tipo:"evento",titulo:ti.slice(0,120),data:dv,hora:dia?"":hr,fim:dia?"":fm,dia:dia,rec:rc,ate:rc?un:"",paras:sel.slice(),para:sel[0]||"",imp:imp,det:g("#ev_n").value.trim().slice(0,500),autor:e?e.autor:myAutor(),criado:e?e.criado:Date.now()})};
   })}
 function sheetNoteAdd(d){
-  var act=cfg.pessoas.filter(function(p){return p.ativo!==false}),imp=false;
-  openSheet('<div class="sh-h"><span class="ci xl" style="--c:var(--ac2)">📝</span><div><div class="hd" style="font-size:17px">New notice</div><div class="mut">'+esc(longDate(d))+'</div></div></div><textarea id="na_t" rows="3" style="width:100%" placeholder="Write a notice or reminder…"></textarea><div class="chips" style="margin-top:10px"><button type="button" class="chip" id="na_i">⭐ Important</button></div><label>Who for</label><select id="na_p"><option value="">Everyone</option>'+act.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.nome)+'</option>'}).join("")+'</select><button class="btn" data-x="sv">Save notice</button><div class="row" style="margin-top:8px"><button class="sm" data-x="cx">Cancel</button></div>',function(o){
+  var act=cfg.pessoas.filter(function(p){return p.ativo!==false}),imp=false,sel=[];
+  openSheet('<div class="sh-h"><span class="ci xl" style="--c:var(--ac2)">📝</span><div><div class="hd" style="font-size:17px">New notice</div><div class="mut">'+esc(longDate(d))+'</div></div></div><textarea id="na_t" rows="3" style="width:100%" placeholder="Write a notice or reminder…"></textarea><div class="chips" style="margin-top:10px"><button type="button" class="chip" id="na_i">⭐ Important</button></div><label>Who for</label>'+whoPick(sel,act)+'<button class="btn" data-x="sv">Save notice</button><div class="row" style="margin-top:8px"><button class="sm" data-x="cx">Cancel</button></div>',function(o){
+    bindWho(o,sel);
     o.querySelector("#na_i").onclick=function(){imp=!imp;o.querySelector("#na_i").className="chip"+(imp?" on":"")};
     o.querySelector('[data-x="cx"]').onclick=function(){closeSheet();openDay(d)};
     o.querySelector('[data-x="sv"]').onclick=function(){var tx=o.querySelector("#na_t").value.trim();if(!tx){toast("Write the notice first");return}
-      saveNota({tipo:"nota",texto:tx,autor:myAutor(),para:o.querySelector("#na_p").value||"",lista:false,fixado:false,imp:imp,data:d,feito:false,criado:Date.now()});closeSheet();openDay(d)};
+      saveNota({tipo:"nota",texto:tx,autor:myAutor(),paras:sel.slice(),para:sel[0]||"",lista:false,fixado:false,imp:imp,data:d,feito:false,criado:Date.now()});closeSheet();openDay(d)};
   })}
 function cleanRefs(){return mdraft.map(function(r){return{n:r.n.trim().slice(0,80),ing:r.ing.trim().slice(0,1500)}}).filter(function(r){return r.n||r.ing})}
 function putMenu(d,refs){
@@ -757,7 +771,7 @@ function putMenu(d,refs){
   else{cardapio=cardapio.filter(function(x){return x.id!==d});if(refs.length)cardapio.push({id:d,data:d,refs:refs})}}
 function toShop(ls){
   var seen={},u=[];ls.forEach(function(s){var k=s.toLowerCase();if(!seen[k]){seen[k]=1;u.push(s)}});
-  var tgt=notas.filter(function(n){return n.lista&&!n.feito&&!n.para&&visNote(n)})[0];
+  var tgt=notas.filter(function(n){return n.lista&&!n.feito&&!pl(n).length&&visNote(n)})[0];
   if(tgt){var have=lines(tgt).map(function(l){return l.toLowerCase()});u=u.filter(function(s){return have.indexOf(s.toLowerCase())<0})}
   if(!u.length){toast("Everything is already on the shopping list");return}
   logAct("lista_menu",u.length+" items");
@@ -1193,7 +1207,7 @@ function bindAuth(v){
   var ms=$("me_sel");if(ms)ms.onchange=function(){setMe(ms.value)};
   Array.prototype.forEach.call(v.querySelectorAll("[data-iam]"),function(b){b.onclick=function(){setMe(b.getAttribute("data-iam"))}});
 }
-var SUBS=["chk","docs","fx","pessoas","tema","orc","conta","fixas","arq","hist","doar","casa","perfil","log","msg","tut"];
+var SUBS=["sal","chk","docs","fx","pessoas","tema","orc","conta","fixas","arq","hist","doar","casa","perfil","log","msg","tut"];
 var doarOpt="";
 function copyTxt(t){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){toast("Copied ✅")}).catch(function(){toast(t)});else toast(t)}
 function viewDoar(){
@@ -1211,8 +1225,8 @@ var IE_DOCS=[["Passport","🛂"],["IRP card","🪪"],["Visa","📄"],["Health in
 function ieKey(){return "mi:ie:"+(user?user.uid:"local")}
 function ieGet(){
   if(!ieS){var o=null;try{o=JSON.parse(localStorage.getItem(ieKey())||"null")}catch(e){}
-    ieS={chk:(o&&o.chk)||{},docs:(o&&o.docs)||[],fx:(o&&+o.fx)||0,fxd:(o&&o.fxd)||""};
-    if(db&&db.root&&user&&!ieLoading){ieLoading=true;db.collection("privado").doc(user.uid).get().then(function(sn){if(sn.exists){var d=sn.data();ieS={chk:d.chk||{},docs:d.docs||[],fx:+d.fx||0,fxd:d.fxd||""};try{localStorage.setItem(ieKey(),JSON.stringify(ieS))}catch(e){}rq()}}).catch(function(){})}}
+    ieS={chk:(o&&o.chk)||{},docs:(o&&o.docs)||[],fx:(o&&+o.fx)||0,fxd:(o&&o.fxd)||"",sal:(o&&+o.sal)||0};
+    if(db&&db.root&&user&&!ieLoading){ieLoading=true;db.collection("privado").doc(user.uid).get().then(function(sn){if(sn.exists){var d=sn.data();ieS={chk:d.chk||{},docs:d.docs||[],fx:+d.fx||0,fxd:d.fxd||"",sal:+d.sal||0};try{localStorage.setItem(ieKey(),JSON.stringify(ieS))}catch(e){}rq()}}).catch(function(){})}}
   return ieS}
 function ieSave(){var o=ieGet();try{localStorage.setItem(ieKey(),JSON.stringify(o))}catch(e){}
   if(db&&db.root&&user)db.collection("privado").doc(user.uid).set(o).catch(function(){})}
@@ -1225,7 +1239,7 @@ function ieDays(d){return Math.round((new Date(d+"T12:00:00")-new Date(today()+"
 function ieDoneN(){var c=ieGet().chk;return IE_CHK.filter(function(x){return c[x[0]]}).length}
 function ieAlerts(){return ieGet().docs.filter(function(d){return ieDays(d.venc)<=60}).length}
 function ieMaisRows(it){var s=ieGet(),dn=s.docs.length;
-  return it("chk","✅","Arrival checklist",ieDoneN()+" of "+IE_CHK.length+" done","")+it("docs","🪪","Documents and expiry dates",dn?dn+(dn>1?" documents":" document"):"Passport, IRP, insurance, lease",ieAlerts()||"")+it("fx","💱","Currency converter",s.fx?"1 "+esc(cfg.cur)+" = R$ "+ieR(s.fx):esc(cfg.cur)+" ⇄ R$","")}
+  return it("sal","💰","Monthly salary",s.sal?fmt(s.sal)+" · only you can see it":"Private · only you can see it","")+it("chk","✅","Arrival checklist",ieDoneN()+" of "+IE_CHK.length+" done","")+it("docs","🪪","Documents and expiry dates",dn?dn+(dn>1?" documents":" document"):"Passport, IRP, insurance, lease",ieAlerts()||"")+it("fx","💱","Currency converter",s.fx?"1 "+esc(cfg.cur)+" = R$ "+ieR(s.fx):esc(cfg.cur)+" ⇄ R$","")}
 function viewChk(){var s=ieGet(),n=ieDoneN(),pc=Math.round(n/IE_CHK.length*100);
   return '<div class="mut intro">The usual first steps after arriving. Tick them off as you go.</div><div class="card"><div class="top" style="display:flex;justify-content:space-between"><b>'+n+' of '+IE_CHK.length+' done</b><span class="mut">'+pc+'%</span></div><div class="bar" style="margin-top:8px"><i style="width:0;background:var(--ac)" data-bw="'+pc+'"></i></div></div><div class="lst">'+IE_CHK.map(function(x){var d=!!s.chk[x[0]];return '<div class="rw"><div class="rw-m">'+ci([0,x[1],"","#7fae8d"])+'<div class="rw-t"><div class="hd"'+(d?' style="text-decoration:line-through;opacity:.6"':'')+'>'+x[2]+'</div><div class="mut">'+x[3]+'</div></div><button class="sm'+(d?'':' go')+'" data-ck="'+x[0]+'">'+(d?'Done ✓':'Mark done')+'</button></div></div>'}).join("")+'</div>'}
 function viewDocs(){var s=ieGet(),l=s.docs.slice().sort(function(a,b){return a.venc.localeCompare(b.venc)}),h='<div class="mut intro">Keep track of when your documents expire. The More menu shows a badge when one is close.</div>';
@@ -1234,6 +1248,13 @@ function viewDocs(){var s=ieGet(),l=s.docs.slice().sort(function(a,b){return a.v
     return '<div class="rw"><div class="rw-m">'+ci([0,ic,"","#6f93c4"])+'<div class="rw-t"><div class="hd">'+esc(d.nome)+'</div><div class="mut">Expires '+br(d.venc)+' · '+st+'</div></div><button class="sm" data-dr="'+esc(d.id)+'">Remove</button></div></div>'}).join("")+'</div>';
   h+='<div class="dh">Add document</div><div class="card"><select id="dc_t">'+IE_DOCS.map(function(t){return '<option value="'+t[0]+'"'+(t[0]===ieDType?' selected':'')+'>'+t[1]+' '+t[0]+'</option>'}).join("")+'</select><input id="dc_n" placeholder="Name (optional)" style="margin-top:8px"><label>Expiry date</label><input id="dc_d" type="date"><button class="btn" id="dc_add">Save</button></div><button class="mrow" data-go="arq" style="margin-top:10px"><span class="mi-i">📁</span><span class="mi-t"><b>Keep the scan in Files</b><small>Upload a photo or PDF of the document</small></span><span class="chev">›</span></button>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'')}
+function myShare(x){var g=me?gkey(me):"",d=x.div||LEG,s=0;for(var id in d)if(!g||gkey(id)===g)s+=d[id];return Math.round(x.valor*s)}
+function viewSal(){var s=ieGet(),sal=s.sal||0,m=mon,sp=itemsAll.filter(function(x){return isC(x)&&(x.data||"").slice(0,7)===m}).reduce(function(t,x){return t+myShare(x)},0);
+  var h='<div class="mut intro">Your monthly take-home pay. It is private: only you see it, nobody else in the house.</div><div class="card"><label>Monthly salary ('+esc(cfg.cur)+')</label><input id="sal_v" inputmode="decimal" placeholder="0.00" value="'+(sal?esc((sal/100).toFixed(2)):"")+'"><div class="mut" style="margin-top:6px">Saved automatically when you leave the field.</div></div>';
+  if(!sal)return h;
+  var left=sal-sp,pc=Math.min(100,Math.max(0,Math.round(sp/sal*100)));
+  h+='<div class="dh">'+esc(mlabel(m))+'</div><div class="card"><div class="kvs"><div><span>Salary</span><b>'+fmt(sal)+'</b></div><div><span>Your share of expenses</span><b>'+fmt(sp)+' · '+Math.round(sp/sal*100)+'%</b></div><div><span>Left</span><b class="'+(left<0?"neg":"pos")+'">'+(left<0?"−":"")+fmt(Math.abs(left))+'</b></div></div><div class="bar" style="margin-top:10px"><i style="width:0;background:'+(left<0?"var(--bad,#c26f6f)":"var(--ac)")+'" data-bw="'+pc+'"></i></div></div>';
+  return h}
 function viewFx(){var s=ieGet(),r=s.fx,c=esc(cfg.cur);ieFetchFx(false);var h='<div class="mut intro">Compare prices and plan transfers. The rate is updated automatically once a day (reference rate, may differ from your bank). You can also type your own.</div><div class="card"><label>Rate: R$ for 1 '+c+'</label><input id="fx_r" inputmode="decimal" placeholder="0.00" value="'+(r?esc(String(r)):"")+'"><div class="row" style="margin-top:8px"><button class="sm go" id="fx_u">'+(fxBusy?"Updating…":"Update now")+'</button></div><div class="mut" style="margin-top:6px">'+(fxErr?esc(fxErr):s.fxd?"Updated "+br(s.fxd):"")+'</div></div>';
   if(!r)return h;
   var tot=items.filter(function(x){return isC(x)&&(x.data||"").slice(0,7)===today().slice(0,7)}).reduce(function(t,x){return t+(+x.valor||0)},0)/100;
@@ -1248,13 +1269,14 @@ function bindIe(v){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(dv)){msg="Choose the expiry date.";render();return}
     msg="";s.docs.push({id:"d"+Date.now(),tipo:tp,nome:(nm||tp).slice(0,60),venc:dv});ieSave();toast("Document saved ✅");render()}}
   each("[data-dr]",function(b){b.onclick=function(){var s=ieGet(),id=b.getAttribute("data-dr"),d=s.docs.filter(function(x){return x.id===id})[0];if(!d||!confirm("Remove "+d.nome+"?"))return;s.docs=s.docs.filter(function(x){return x.id!==id});ieSave();render()}});
+  var sv=$("sal_v");if(sv)sv.onchange=function(){var s3=ieGet();s3.sal=Math.max(0,toCents(sv.value));ieSave();toast("Saved ✅");render()};
   var fu=$("fx_u");if(fu)fu.onclick=function(){ieFetchFx(true)};
   var fr=$("fx_r");if(fr)fr.onchange=function(){var s2=ieGet();s2.fx=ieNum(fr.value);s2.fxd=today();ieSave();render()};
   var fa=$("fx_a"),fb=$("fx_b"),rt=ieGet().fx;
   if(fa&&fb&&rt){fa.oninput=function(){var n=ieNum(fa.value);fb.value=n?(n*rt).toFixed(2):""};fb.oninput=function(){var n=ieNum(fb.value);fa.value=n?(n/rt).toFixed(2):""}}
 }
 function helpKey(){return tab==="avisos"&&avView==="cal"?"cal":tab}
-function ptitle(){return tab==="nova"&&editId?"Edit expense":({lista:"Expenses",div:"Expenses",nova:"New expense",avisos:avView==="cal"?"Calendar":"Noticeboard",mais:"More",pessoas:"People",tema:"Appearance",orc:"Limits",doar:"Support the app",conta:"Account",casa:"My house",perfil:"My profile",log:"History",msg:"Message the admin",fixas:"Recurring bills",arq:"Files",hist:"Bin",tut:"Tutorial",chk:"Arrival checklist",docs:"Documents",fx:"Currency"})[tab]||""}
+function ptitle(){return tab==="nova"&&editId?"Edit expense":({lista:"Expenses",div:"Expenses",nova:"New expense",avisos:avView==="cal"?"Calendar":"Noticeboard",mais:"More",pessoas:"People",tema:"Appearance",orc:"Limits",doar:"Support the app",conta:"Account",casa:"My house",perfil:"My profile",log:"History",msg:"Message the admin",fixas:"Recurring bills",arq:"Files",hist:"Bin",tut:"Tutorial",chk:"Arrival checklist",docs:"Documents",fx:"Currency",sal:"Monthly salary"})[tab]||""}
 function render(){
   var rf=!!(document.activeElement&&document.activeElement.id==="n_t");
   refMap=null;
@@ -1280,7 +1302,7 @@ function render(){
   if(db&&user&&needCasa()){v.innerHTML=viewCasa();bindAuth(v);return}
   if(db&&user&&needWho()){v.innerHTML=viewWho();bindAuth(v);return}
   var list=items.filter(inPeriod),listAll=itemsAll.filter(inPeriod);
-  v.innerHTML=(tab==="inicio"?"":'<div class="pt">'+(sub?'<button class="back" data-go="mais" aria-label="Back">‹</button>':'')+'<h2>'+esc(ptitle())+'</h2>'+hq(helpKey())+'</div>')+(tab==="inicio"?viewInicio():tab==="nova"?viewNova():tab==="lista"?viewLista(list):tab==="div"?viewDiv(list,listAll):tab==="hist"?viewHist():tab==="avisos"?avSeg()+(avView==="cal"?viewCal():viewAvisos()):tab==="mais"?viewMais():tab==="fixas"?viewFixas():tab==="arq"?viewArq():tab==="pessoas"?viewPessoas():tab==="tema"?viewTema():tab==="orc"?viewOrc():tab==="doar"?viewDoar():tab==="casa"?viewCasaPage():tab==="perfil"?viewPerfil():tab==="log"?viewLog():tab==="msg"?viewMsg():tab==="tut"?viewTut():tab==="chk"?viewChk():tab==="docs"?viewDocs():tab==="fx"?viewFx():viewConta());
+  v.innerHTML=(tab==="inicio"?"":'<div class="pt">'+(sub?'<button class="back" data-go="mais" aria-label="Back">‹</button>':'')+'<h2>'+esc(ptitle())+'</h2>'+hq(helpKey())+'</div>')+(tab==="inicio"?viewInicio():tab==="nova"?viewNova():tab==="lista"?viewLista(list):tab==="div"?viewDiv(list,listAll):tab==="hist"?viewHist():tab==="avisos"?avSeg()+(avView==="cal"?viewCal():viewAvisos()):tab==="mais"?viewMais():tab==="fixas"?viewFixas():tab==="arq"?viewArq():tab==="pessoas"?viewPessoas():tab==="tema"?viewTema():tab==="orc"?viewOrc():tab==="doar"?viewDoar():tab==="casa"?viewCasaPage():tab==="perfil"?viewPerfil():tab==="log"?viewLog():tab==="msg"?viewMsg():tab==="tut"?viewTut():tab==="chk"?viewChk():tab==="docs"?viewDocs():tab==="fx"?viewFx():tab==="sal"?viewSal():viewConta());
   var each=function(sel,fn){Array.prototype.forEach.call(v.querySelectorAll(sel),fn)};
   each(".bar i",function(e){if(e.hasAttribute("data-bw"))setTimeout(function(){e.style.width=e.getAttribute("data-bw")+"%"},30)});
   each("[data-sc]",function(b){b.onclick=function(){sheetItem(b.getAttribute("data-sc"))}});
@@ -1321,18 +1343,19 @@ function render(){
     };
   }
   if(tab==="avisos"&&avView==="board"){
+    bindWho(v,npara);
     each("[data-nt]",function(b){b.onclick=function(){ntype=b.getAttribute("data-nt");each("[data-nt]",function(x){x.className=(x.getAttribute("data-nt")===ntype?"on":"")});$("n_t").placeholder=ntype==="lista"?"Add items: milk, bread, eggs":"Write a notice or reminder…"}});
     each("[data-nopt]",function(b){b.onclick=function(){ntxt=$("n_t").value;nopt=!nopt;render()}});
     var pp=$("n_pin");if(pp)pp.onclick=function(){npin=!npin;pp.className="chip"+(npin?" on":"")};
     var pi=$("n_imp");if(pi)pi.onclick=function(){nimp=!nimp;pi.className="chip"+(nimp?" on":"")};
     var addN=function(){var tx=$("n_t").value.trim();if(!tx){toast("Write the notice first");return}
-      var au=(db&&user&&P(me))?me:(nautor||(cfg.pessoas[0]||{}).id||""),de=$("n_d"),pe=$("n_p");
-      var para=pe?pe.value:"",dv=de?de.value:"",ls=ntype==="lista"?tx.split(/[,\n]/).map(function(s){return s.trim()}).filter(Boolean):[tx],tgt=ntype==="lista"&&!npin&&!dv?notas.filter(function(n){return n.lista&&!n.feito&&(n.para||"")===para&&visNote(n)})[0]:null;
-      if(tgt){var hv=lines(tgt).map(function(l){return l.toLowerCase()});ls=ls.filter(function(s){return hv.indexOf(s.toLowerCase())<0});if(!ls.length){toast("Already on the list");return}appendList(tgt,ls)}else saveNota({tipo:"nota",texto:ls.join("\n"),autor:au,para:para,lista:ntype==="lista",fixado:npin,imp:ntype==="lista"?false:nimp,data:dv,feito:false,criado:Date.now()});
-      npin=false;nimp=false;ntxt="";$("n_t").value="";render();if(ntype==="lista"){var ni=$("n_t");if(ni)ni.focus()}};
+      var au=(db&&user&&P(me))?me:(nautor||(cfg.pessoas[0]||{}).id||""),de=$("n_d");
+      var paras=npara.slice(),dv=de?de.value:"",ls=ntype==="lista"?tx.split(/[,\n]/).map(function(s){return s.trim()}).filter(Boolean):[tx],tgt=ntype==="lista"&&!npin&&!dv?notas.filter(function(n){return n.lista&&!n.feito&&pkey(pl(n))===pkey(paras)&&visNote(n)})[0]:null;
+      if(tgt){var hv=lines(tgt).map(function(l){return l.toLowerCase()});ls=ls.filter(function(s){return hv.indexOf(s.toLowerCase())<0});if(!ls.length){toast("Already on the list");return}appendList(tgt,ls)}else saveNota({tipo:"nota",texto:ls.join("\n"),autor:au,paras:paras,para:paras[0]||"",lista:ntype==="lista",fixado:npin,imp:ntype==="lista"?false:nimp,data:dv,feito:false,criado:Date.now()});
+      npin=false;nimp=false;ntxt="";npara=[];$("n_t").value="";render();if(ntype==="lista"){var ni=$("n_t");if(ni)ni.focus()}};
     $("n_s").onclick=addN;$("n_t").onkeydown=function(e){if(e.key==="Enter")addN()};
     var ni0=$("n_t");ni0.oninput=function(){ntxt=ni0.value};if(rf){ni0.focus();var L0=ni0.value.length;try{ni0.setSelectionRange(L0,L0)}catch(e){}}
-    each("[data-nf]",function(b){b.onclick=function(){nf=b.getAttribute("data-nf");ntxt=$("n_t").value;render()}});
+    each("[data-nf]",function(b){b.onclick=function(){nf=b.getAttribute("data-nf");ntouch={};ntxt=$("n_t").value;render()}});
     var nmb=$("n_me");if(nmb)nmb.onclick=function(){nmine=!nmine;ntxt=$("n_t").value;render()};
   }
   if(tab==="avisos"||tab==="inicio"){
@@ -1342,7 +1365,7 @@ function render(){
     each("[data-npn]",function(b){b.onclick=function(){togglePin(b.getAttribute("data-npn"))}});
     each("[data-ndl]",function(b){b.onclick=function(){removeNota(b.getAttribute("data-ndl"))}});
   }
-  each("[data-go]",function(b){b.onclick=function(){tab=b.getAttribute("data-go");if(tab==="avisos")avView="board";msg="";if(tab!=="nova")editId="";render();window.scrollTo(0,0)}});
+  each("[data-go]",function(b){b.onclick=function(){tab=b.getAttribute("data-go");ntouch={};if(tab==="avisos")avView="board";msg="";if(tab!=="nova")editId="";render();window.scrollTo(0,0)}});
   each("[data-at]",function(b){b.onclick=function(){arqTab=b.getAttribute("data-at");uscope=arqTab==="casa"?"casa":"priv";arqShare="";render()}});
   each("[data-us]",function(b){b.onclick=function(){uscope=b.getAttribute("data-us");each("[data-us]",function(x){x.className="chip"+(x.getAttribute("data-us")===uscope?" on":"")});var sh=$("u_sh");if(sh)sh.style.display=uscope==="priv"?"block":"none"}});
   each("[data-ush]",function(b){b.onclick=function(){var e=b.getAttribute("data-ush"),i=ushare.indexOf(e);if(i>-1)ushare.splice(i,1);else ushare.push(e);b.className="chip"+(i>-1?"":" on")}});
