@@ -246,7 +246,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ac);back
 .cl{display:flex;flex-direction:column;gap:1px;margin-top:2px}
 .ck{display:flex;align-items:center;gap:10px;border:0;background:transparent;padding:6px 2px;text-align:left;font:inherit;font-size:15px;color:var(--tx);width:100%;cursor:pointer}
 .ck i{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--bd);display:grid;place-items:center;font-style:normal;font-size:13px;color:#fff;font-weight:800;transition:background .15s,border-color .15s}
-.ck.on i{background:var(--ac);border-color:var(--ac)}
+.ck.on i{background:#169B62;border-color:#169B62;color:#fff}
 .ck.on span{text-decoration:line-through;opacity:.5}
 .chart{display:flex;align-items:flex-end;gap:8px;height:120px;margin-top:14px}
 .chart div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;font-size:11px;color:var(--mut)}
