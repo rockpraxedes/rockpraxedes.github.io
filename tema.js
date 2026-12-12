@@ -52,7 +52,7 @@ function aplicar(){
   ["ac","ac2","bg","card","tx","mut","bd","bad","ok","acx","hx","hdr","btn"].forEach(function(k){r.setProperty("--"+k,t[k])});
   r.setProperty("--sh",t.sh?t.sh:"0 1px 2px rgba(16,24,20,.04),0 10px 28px -10px rgba(16,24,20,.12)");
   r.colorScheme=t.dark?"dark":"light";
-  var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t.ac);
+  var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t.bg);r.background=t.bg;
 }
 function salvar(id,c){try{localStorage.setItem(K,JSON.stringify({id:id,c:c}))}catch(e){}aplicar()}
 function cor(i){var s=ler(),t=build(s.id,s.c),c=t.pal[i%6];return i>=6?mix(c,t.dark?"#000000":"#ffffff",.28):c}
