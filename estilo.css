@@ -357,3 +357,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ac);back
 @media(min-width:520px){.chp,.more{font-size:11px;padding:1px 5px}.cell{min-height:100px}}
 .rw-m .ck.nbx{flex:none;width:auto;padding:2px}
 .rw.done .nbx i{background:var(--ac);border-color:var(--ac)}
+
+button,.mrow,.chip,.sm,.btn,.it{touch-action:manipulation}
+.mrow{transition:background .15s}.mrow:active{background:color-mix(in srgb,var(--ac) 8%,transparent)}
+.lst>.rw,.lst>.it{content-visibility:auto;contain-intrinsic-size:auto 72px}
+.dh{display:flex;align-items:center;gap:8px}.dh::after{content:"";flex:1;height:1px;background:var(--bd)}
+.mi-i{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ac) 14%,transparent)}
+.tabs button:active{transform:scale(.94)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

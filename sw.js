@@ -1,6 +1,6 @@
 importScripts("versao.js");
 const V = "mi-v" + APP_VERSION;
-const SHELL = ["./", "index.html", "estilo.css", "firebase-config.js", "versao.js", "tema.js", "manifest.json", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-512-maskable.png", "icons/apple-touch-icon.png", "fonts/inter-latin.woff2"];
+const SHELL = ["./", "index.html", "estilo.css", "firebase-config.js", "versao.js", "tema.js", "app.js", "manifest.json", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-512-maskable.png", "icons/apple-touch-icon.png", "fonts/inter-latin.woff2"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
