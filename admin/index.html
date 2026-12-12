@@ -50,7 +50,7 @@ function authErr(e){var c=e&&e.code||"";
   return "Could not sign in ("+(c||(e&&e.message)||"error")+").";
 }
 
-var tab="painel",user=null,needAuth=false,notAdmin=false,adminOk=false,msg="",authMsg="",q="",flt="",perfis=[],perfisOk=false,auth=null,f=null,started=false,msgs=[],msgsOk=false,chatG=[];
+var tab="painel",user=null,needAuth=false,notAdmin=false,adminOk=false,msg="",authMsg="",q="",flt="",sortU="ult",inbf="all",perfis=[],perfisOk=false,auth=null,f=null,started=false,msgs=[],msgsOk=false,chatG=[];
 function nm(p){return p.nomeCompleto||p.nome||p.email||"—"}
 function emailOf(uid){var p=perfis.filter(function(x){return x.id===uid})[0];return p?(p.email||""):""}
 $("rodape").textContent="Copyright Sergio Praxedes - My Ireland v"+(typeof APP_VERSION==="undefined"?"?":APP_VERSION);
@@ -80,14 +80,27 @@ function viewPainel(){
   if(!perfisOk)return '<div class="card empty">Loading…</div>';
   var now=Date.now(),hoje=startOfToday(),ls=perfis.slice().sort(function(a,b){return ult(b)-ult(a)});
   var comp={};perfis.forEach(function(p){if(p.casaId&&p.casaId!==p.casaIndividual)comp[p.casaId]=1});
-  var h='<div class="stats">'+kpi(perfis.length,"Users")+kpi(ativosDesde(hoje).length,"Active today")+kpi(ativosDesde(now-7*DIA).length,"Active in 7 days")+kpi(ativosDesde(now-30*DIA).length,"Active in 30 days")+kpi(perfis.filter(function(p){return (p.criado||0)>=now-7*DIA}).length,"New in 7 days")+kpi(Object.keys(comp).length,"Shared houses")+'</div>';
+  var h='<div class="stats">'+kpi(perfis.length,"Users")+kpi(ativosDesde(hoje).length,"Active today")+kpi(ativosDesde(now-7*DIA).length,"Active in 7 days")+kpi(ativosDesde(now-30*DIA).length,"Active in 30 days")+kpi(perfis.filter(function(p){return (p.criado||0)>=now-7*DIA}).length,"New in 7 days")+kpi(Object.keys(comp).length,"Shared houses")+kpi(msgs.filter(function(m){return !m.lida}).length,"Unread messages")+kpi(perfis.length?Math.round(ativosDesde(now-30*DIA).length/perfis.length*100)+"%":"—","Active rate (30 days)")+'</div>'+chartsHtml();
   var sem=perfis.filter(function(p){return !p.casaId}).length;
   if(sem)h+='<div class="dh">Needs attention</div><div class="lst"><div class="al" style="display:flex;gap:12px;align-items:center;padding:11px 14px"><span style="font-size:18px">🏠</span><span style="flex:1">'+sem+(sem>1?" users have":" user has")+' not chosen a house yet</span><button class="sm" data-go="usuarios">View</button></div></div>';
+  var unr=msgs.filter(function(m){return !m.lida}).length;
+  if(unr)h+='<div class="dh">Inbox</div><div class="lst"><div class="al" style="display:flex;gap:12px;align-items:center;padding:11px 14px"><span style="font-size:18px">✉️</span><span style="flex:1">'+unr+(unr>1?" new messages":" new message")+'</span><button class="sm go" data-go="inbox">Open</button></div></div>';
   h+='<div class="dh">Latest access</div>';
   if(!ls.length)h+='<div class="card empty">Nobody has signed in yet.</div>';
   else h+='<div class="lst">'+ls.slice(0,8).map(linha).join("")+'</div><button class="lnk" data-go="usuarios" style="margin:-4px 4px 12px">View all users →</button>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
+function barsHtml(vals,labs,curI){var mx=Math.max.apply(null,vals.concat([1]));return '<div class="chart">'+vals.map(function(v,i){return '<div'+(i===curI?' class="cur"':'')+'><b>'+(v||"")+'</b><i style="height:'+Math.max(3,Math.round(v/mx*80))+'%"></i>'+labs[i]+'</div>'}).join("")+'</div>'}
+function chartsHtml(){
+  var now=Date.now(),sT=startOfToday(),w=[],wl=[],d=[],dl=[],i;
+  for(i=7;i>=0;i--){var a=now-(i+1)*7*DIA,b=now-i*7*DIA;w.push(perfis.filter(function(p){return (p.criado||0)>a&&(p.criado||0)<=b}).length);wl.push(new Date(a+DIA).toLocaleDateString("en-IE",{day:"2-digit",month:"2-digit"}))}
+  for(i=13;i>=0;i--){var s=sT-i*DIA;d.push(perfis.filter(function(p){return ult(p)>=s&&ult(p)<s+DIA}).length);dl.push(new Date(s+DIA/2).getDate())}
+  return '<div class="dh">New users per week</div><div class="card">'+barsHtml(w,wl,7)+'</div><div class="dh">Last access by day (14 days)</div><div class="card">'+barsHtml(d,dl,13)+'</div>'}
+function csvUsers(){
+  var q2=function(v){v=String(v==null?"":v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  var rows=[["Name","Email","Phone","House","Joined","Last access"]].concat(perfis.slice().sort(function(a,b){return ult(b)-ult(a)}).map(function(p){return [nm(p),p.email||"",p.telefone||"",tipoCasa(p),p.criado?new Date(p.criado).toISOString().slice(0,10):"",ult(p)?new Date(ult(p)).toISOString().slice(0,10):""]}));
+  var blob=new Blob(["\ufeff"+rows.map(function(r){return r.map(q2).join(",")}).join("\r\n")],{type:"text/csv;charset=utf-8"}),u=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=u;a.download="my-ireland-users.csv";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);toast("File downloaded")}
 function linha(p){return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+dot(p)+esc(nm(p))+'</div><div class="mut">'+esc(p.email||"")+' · '+esc(tipoCasa(p))+'</div></div><div style="text-align:right"><div class="mut">'+rel(ult(p))+'</div><div class="mut" style="font-size:11.5px">'+dt(ult(p))+'</div></div></div></div>'}
 function viewUsuarios(){
   if(!perfisOk)return '<div class="card empty">Loading…</div>';
@@ -95,11 +108,13 @@ function viewUsuarios(){
   var l=perfis.filter(function(p){
     if(flt==="7"&&now-ult(p)>=7*DIA)return false;
     if(flt==="30"&&now-ult(p)<30*DIA)return false;
-    return !qq||((p.nome||"")+" "+(p.email||"")).toLowerCase().indexOf(qq)>-1;
+    if(flt==="nh"&&p.casaId)return false;
+    return !qq||((p.nome||"")+" "+(p.nomeCompleto||"")+" "+(p.email||"")).toLowerCase().indexOf(qq)>-1;
   }).sort(function(a,b){return ult(b)-ult(a)});
-  var h='<input id="u_q" type="search" placeholder="Search name or email" value="'+esc(q)+'"><div class="chips" style="margin:8px 0 12px">'+[["","All ("+perfis.length+")"],["7","Active in 7 days"],["30","Inactive 30+ days"]].map(function(c){return '<button class="chip'+(flt===c[0]?" on":"")+'" data-flt="'+c[0]+'">'+c[1]+'</button>'}).join("")+'</div>';
+  var h='<input id="u_q" type="search" placeholder="Search name or email" value="'+esc(q)+'"><div class="chips" style="margin:8px 0 12px">'+[["","All ("+perfis.length+")"],["7","Active in 7 days"],["30","Inactive 30+ days"],["nh","No house"]].map(function(c){return '<button class="chip'+(flt===c[0]?" on":"")+'" data-flt="'+c[0]+'">'+c[1]+'</button>'}).join("")+'</div>';
+  l.sort(sortU==="new"?function(a,b){return (b.criado||0)-(a.criado||0)}:sortU==="name"?function(a,b){return nm(a).localeCompare(nm(b))}:function(a,b){return ult(b)-ult(a)});
   if(!l.length)return h+'<div class="card empty">No users found.</div>';
-  h+='<div class="lst">'+l.map(function(p){return '<div class="rw it"><div class="rw-m"><div class="rw-t"><div class="hd">'+dot(p)+esc(nm(p))+'</div><div class="mut">'+esc(p.email||"")+'</div></div><div style="text-align:right"><div class="mut">'+rel(ult(p))+'</div></div></div><div class="det"><div class="kv"><span>Last access</span><span>'+dt(ult(p))+'</span></div><div class="kv"><span>Joined</span><span>'+dt(p.criado)+'</span></div><div class="kv"><span>House</span><span>'+esc(tipoCasa(p))+'</span></div><div class="kv"><span>Phone</span><span>'+esc(p.telefone||"—")+'</span></div><div class="kv"><span>Gender</span><span>'+({M:"Male",F:"Female"}[p.genero]||"Not informed")+'</span></div>'+(p.obs?'<div class="nt" style="margin-top:6px">'+esc(p.obs)+'</div>':'')+'</div></div>'}).join("")+'</div>';
+  h+='<div class="chips" style="margin-bottom:8px">'+[["ult","Last access"],["new","Newest"],["name","Name A–Z"]].map(function(c){return '<button class="chip'+(sortU===c[0]?" on":"")+'" data-sort="'+c[0]+'">'+c[1]+'</button>'}).join("")+'</div><div class="top" style="margin:0 4px 8px"><span class="mut">'+l.length+(l.length===1?" user":" users")+'</span><button class="sm" id="u_csv">⬇️ Export CSV</button></div><div class="lst">'+l.map(function(p){return '<div class="rw it"><div class="rw-m"><div class="rw-t"><div class="hd">'+dot(p)+esc(nm(p))+'</div><div class="mut">'+esc(p.email||"")+'</div></div><div style="text-align:right"><div class="mut">'+rel(ult(p))+'</div></div></div><div class="det"><div class="kv"><span>Last access</span><span>'+dt(ult(p))+'</span></div><div class="kv"><span>Joined</span><span>'+dt(p.criado)+'</span></div><div class="kv"><span>House</span><span>'+esc(tipoCasa(p))+'</span></div><div class="kv"><span>Email</span><span><a href="mailto:'+esc(p.email||"")+'">'+esc(p.email||"—")+'</a></span></div><div class="kv"><span>Phone</span><span>'+esc(p.telefone||"—")+'</span></div><div class="kv"><span>Gender</span><span>'+({M:"Male",F:"Female"}[p.genero]||"Not informed")+'</span></div>'+(p.obs?'<div class="nt" style="margin-top:6px">'+esc(p.obs)+'</div>':'')+'</div></div>'}).join("")+'</div>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 function viewCasas(){
@@ -117,8 +132,10 @@ function viewCasas(){
 function viewInbox(){
   if(!msgsOk)return '<div class="card empty">Loading…</div>';
   var h='';
-  if(!msgs.length)h+='<div class="card empty">No messages yet.</div>';
-  msgs.forEach(function(m){var p=perfis.filter(function(x){return x.id===m.uid})[0];
+  var ml=inbf==="new"?msgs.filter(function(m){return !m.lida}):msgs;
+  h+='<div class="chips" style="margin-bottom:10px">'+[["all","All ("+msgs.length+")"],["new","New ("+msgs.filter(function(m){return !m.lida}).length+")"]].map(function(c){return '<button class="chip'+(inbf===c[0]?" on":"")+'" data-inbf="'+c[0]+'">'+c[1]+'</button>'}).join("")+'</div>';
+  if(!ml.length)h+='<div class="card empty">No messages here.</div>';
+  ml.forEach(function(m){var p=perfis.filter(function(x){return x.id===m.uid})[0];
     h+='<div class="card"><div class="top"><div><div class="hd">'+(m.lida?'':'<span class="tg bad">new</span> ')+esc(m.nome||m.email||"")+'</div><div class="mut">'+esc(m.email||"")+(m.telefone?' · '+esc(m.telefone):'')+'</div></div><span class="mut">'+dt(m.quando)+'</span></div><div class="nt" style="margin:10px 0">'+esc(m.texto)+'</div><div class="kv"><span>House</span><span>'+(m.casaId?(p?esc(tipoCasa(p)):'#'+hash4(m.casaId))+' · '+(m.membros||1)+' member(s)':'—')+'</span></div><div class="kv"><span>Last access</span><span>'+(p?dt(ult(p)):'—')+'</span></div><div class="kv"><span>App version</span><span>'+esc(m.versao||"—")+'</span></div><div class="kv"><span>Device</span><span style="text-align:right;max-width:70%;word-break:break-word">'+esc(m.ua||"—")+'</span></div>'+(m.resposta?'<div class="owe" style="margin-top:8px"><b>Your reply</b> · '+dt(m.respondidaEm)+'<div>'+esc(m.resposta)+'</div></div>':'')+'<textarea data-rt="'+esc(m.id)+'" rows="2" placeholder="Reply…" style="width:100%;margin-top:8px"></textarea><div class="row" style="margin-top:8px"><button class="sm go" data-mrp="'+esc(m.id)+'">Send reply</button><button class="sm" data-mr="'+esc(m.id)+'">'+(m.lida?'Mark unread':'Mark read')+'</button><button class="sm" data-md="'+esc(m.id)+'">Delete</button></div></div>'});
   h+='<div class="dh">General chat · moderation</div>';
   h+=chatG.length?'<div class="lst">'+chatG.map(function(g){return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">'+esc(g.nome||"")+' <span class="mut">'+esc(emailOf(g.uid))+'</span></div><div class="nt">'+esc(g.texto)+'</div><div class="mut">'+dt(g.quando)+'</div></div><button class="sm" data-cg="'+esc(g.id)+'">Delete</button></div></div>'}).join("")+'</div>':'<div class="card empty">No messages in the general chat.</div>';
@@ -126,6 +143,8 @@ function viewInbox(){
 }
 function viewSistema(){
   var h='<div class="dh">About</div><div class="card"><div class="kv"><span>Version</span><span>v'+esc(typeof APP_VERSION==="undefined"?"?":APP_VERSION)+'</span></div><div class="kv"><span>Firebase project</span><span>'+esc(FIREBASE_CONFIG.projectId||"—")+'</span></div><div class="kv"><span>Address</span><span>'+esc(location.host)+'</span></div><div class="kv"><span>Administrator</span><span>'+esc(user.email||"")+'</span></div></div>';
+  var sh2={};perfis.forEach(function(p){if(p.casaId&&p.casaId!==p.casaIndividual)sh2[p.casaId]=(sh2[p.casaId]||0)+1});
+  h+='<div class="dh">Data</div><div class="card"><div class="kv"><span>Users</span><span>'+perfis.length+'</span></div><div class="kv"><span>Shared houses</span><span>'+Object.keys(sh2).length+'</span></div><div class="kv"><span>Messages received</span><span>'+msgs.length+'</span></div><div class="kv"><span>General chat messages (recent)</span><span>'+chatG.length+'</span></div></div><div class="lst"><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Export users</div><div class="mut">CSV with name, email, house type, joined and last access</div></div><button class="sm" id="u_csv">Export</button></div></div></div>';
   h+='<div class="dh">Privacy</div><div class="card"><div class="mut">Each house is private to its members. This area only shows accounts, houses, who is in each one and last access. It cannot see expenses, notices, files or people of any house.</div></div>';
   h+='<div class="dh">Maintenance</div><div class="lst"><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Clear cache on this device</div><div class="mut">Forces the app to download the latest version</div></div><button class="sm" id="a_cache">Clear</button></div></div></div>';
   h+='<button class="sm" id="g_out" style="margin:4px 0 12px">Sign out</button>';
@@ -138,6 +157,9 @@ function bind(v){
   var o=$("g_out");if(o)o.onclick=function(){auth.signOut().then(function(){location.reload()})};
   on(".it",function(e){e.onclick=function(ev){if(ev.target.closest("button,a,input,select,textarea,.det"))return;e.classList.toggle("open")}});
   on("[data-go]",function(b){b.onclick=function(){tab=b.getAttribute("data-go");msg="";render();window.scrollTo(0,0)}});
+  on("[data-sort]",function(b){b.onclick=function(){sortU=b.getAttribute("data-sort");render()}});
+  on("[data-inbf]",function(b){b.onclick=function(){inbf=b.getAttribute("data-inbf");render()}});
+  var uc=$("u_csv");if(uc)uc.onclick=csvUsers;
   on("[data-flt]",function(b){b.onclick=function(){flt=b.getAttribute("data-flt");render()}});
   var uq=$("u_q");if(uq)uq.oninput=function(){q=uq.value;var p=uq.selectionStart;render();var n=$("u_q");n.focus();n.setSelectionRange(p,p)};
   var cc=$("a_cache");if(cc)cc.onclick=function(){var p=[];if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}));if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}));Promise.all(p).then(function(){toast("Cache cleared");setTimeout(function(){location.reload()},700)})};
