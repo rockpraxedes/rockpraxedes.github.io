@@ -14,10 +14,10 @@ self.addEventListener("fetch", e => {
   if (!same && u.hostname !== "www.gstatic.com") return;
   if (r.headers.has("range")) return;
   e.respondWith(caches.open(V).then(async c => {
-    const hit = await c.match(r);
+    const hit = await c.match(r, { ignoreSearch: same });
     const net = fetch(r).then(res => { if (res && ((res.ok && res.status === 200) || res.type === "opaque")) c.put(r, res.clone()); return res; });
     const fallback = () => hit || (r.mode === "navigate" ? c.match("index.html") : null) || Response.error();
-    if (same) return net.catch(fallback);
+    if (same) return hit ? Promise.race([net, new Promise(ok => setTimeout(() => ok(hit), 4000))]).catch(fallback) : net.catch(fallback);
     return hit || net.catch(fallback);
   }));
 });
