@@ -1594,7 +1594,7 @@ function render(){
     mkAcerto(tv,(all||tab==="inicio")?"todos":mon)}});
   each("[data-pn]",function(i){i.onchange=function(){var p=P(i.getAttribute("data-pn"));if(p){p.nome=i.value.trim()||p.nome;saveCfg();render()}}});
   each("[data-pp]",function(i){i.onchange=function(){var id=i.getAttribute("data-pp");if(!pdraft){pdraft={};cfg.pessoas.forEach(function(p){pdraft[p.id]=p.pct})}pdraft[id]=Math.max(0,parseFloat(String(i.value).replace(",","."))||0);render()}});
-  each("[data-pcj]",function(i){i.onchange=function(){var p=P(i.getAttribute("data-pcj"));if(p){p.conj=i.checked;saveCfg();render()}}});
+  each("[data-pcj]",function(i){i.onchange=function(){var p=P(i.getAttribute("data-pcj"));if(p){if(i.checked&&!confirm("Joint account\n\nEveryone in the group \""+(p.grupo||"")+"\" will see each other's salary, income and spending (the total of the group is shown to all of them).\n\nOnly turn this on if you want to share your finances with them. Continue?")){i.checked=false;return}p.conj=i.checked;saveCfg();render()}}});
   each("[data-pg]",function(i){i.onchange=function(){var p=P(i.getAttribute("data-pg"));if(p){p.grupo=i.value.trim();saveCfg();render()}}});
   each("[data-prm]",function(b){b.onclick=function(){removeP(b.getAttribute("data-prm"))}});
   each("[data-pre]",function(b){b.onclick=function(){var p=P(b.getAttribute("data-pre"));if(p){var eq1=isEq();p.ativo=true;if(eq1)eqPct();saveCfg();render()}}});
