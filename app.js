@@ -4,7 +4,7 @@ var LEG={p0:1/3,p1:1/3,p2:1/3};
 var COLS=["#c9895a","#6f93c4","#a77aa8","#7fae8d","#c7b05a","#c26f6f","#6fb0b8","#b08a6a"];
 var CATS=[["alim","🛒","Groceries","#c9895a"],["aluguel","🏠","Rent","#6f93c4"],["contas","💡","Bills","#c7b05a"],["transp","🚌","Transport","#6fb0b8"],["saude","💊","Health","#c26f6f"],["lazer","🎉","Leisure","#a77aa8"],["assin","📺","Subscriptions","#7fae8d"],["casa","🧰","Household","#b08a6a"],["outros","📦","Other","#9a9a8a"]];
 var STORES=["Lidl","Aldi","Tesco","Dunnes","SuperValu"];
-var cfg=JSON.parse(JSON.stringify(DEF)),items=[],itemsAll=[],pre=null,shownTab="inicio",popping=false,exitArm=false,catT=false,whoT=false,fxVar=false,curList=[],curAll=[],hist=[],notas=[],nautor="",nf="pend",ncd=false,user=null,me="",meLoaded=false,needAuth=false,authMsg="",editId="",umePid="",acesso={vinculos:[]},perfil=null,perfilLoaded=false,members=[],cfgLoaded=false,isAdm=false,busyCasa=false,casaMsg="",joinCode="",ntype="aviso",npin=false,nmine=false,parts=null,fixas=[],lim=40,nlim=30,arqCasa=[],arqVer=[],arqTab="casa",uscope="casa",ushare=[],arqShare="",ubusy=false,themeOpen=false,tab="inicio",db=null,ready=false,local=false,msg="",mon=null,all=false,who="",whos=[],pamt={},pedit=false,cat="alim",fc="",q="",toastT;
+var cfg=JSON.parse(JSON.stringify(DEF)),items=[],itemsAll=[],pre=null,shownTab="inicio",popping=false,exitArm=false,catT=false,whoT=false,fxVar=false,fxPriv=false,fxParts=null,ovAvg=false,curList=[],curAll=[],hist=[],notas=[],nautor="",nf="pend",ncd=false,user=null,me="",meLoaded=false,needAuth=false,authMsg="",editId="",umePid="",acesso={vinculos:[]},perfil=null,perfilLoaded=false,members=[],cfgLoaded=false,isAdm=false,busyCasa=false,casaMsg="",joinCode="",ntype="aviso",npin=false,nmine=false,parts=null,fixas=[],lim=40,nlim=30,arqCasa=[],arqVer=[],arqTab="casa",uscope="casa",ushare=[],arqShare="",ubusy=false,themeOpen=false,tab="inicio",db=null,ready=false,local=false,msg="",mon=null,all=false,who="",whos=[],pamt={},pedit=false,cat="alim",fc="",q="",toastT;
 var $=function(i){return document.getElementById(i)};
 $("rodape").textContent="Copyright Sergio Praxedes - My Ireland v"+(typeof APP_VERSION==="undefined"?"?":APP_VERSION);
 var pdraft=null,propostas=[],chatCasa=[],chatGeral=[],chatTab="casa",chatPainted=false,chatDraft="",chatOpen=false,chatAvail=false,lastSend=0,pubC={},pubSelf=null,profFoto=null,logsH=[],logsHOk=false,logsHBusy=false,msgsMine=[],autoTry={},chatFull=false,chatLite={casa:null,geral:null},chatLoad={casa:false,geral:false},chatUn=[];
@@ -28,7 +28,7 @@ function involved(x){var s={};
   if(x.tipo==="acerto"){s[gkey(norm(x.de))]=1;s[gkey(norm(x.para))]=1}
   else{var py=pays(x);for(var a in py)s[gkey(a)]=1;var d=x.div||LEG;for(var b in d)if(d[b]>0)s[gkey(b)]=1}
   if(x.lanc)s[gkey(x.lanc)]=1;return s}
-function visX(x){if(!me)return true;return !!involved(x)[gkey(me)]}
+function visX(x){if(!me)return true;if(x.priv)return x.lanc===me;return !!involved(x)[gkey(me)]}
 function mineRows(st){if(!me)return st;var g=gkey(me);return st.filter(function(s){return s.de===g||s.para===g})}
 function inPeriod(x){if(all)return true;if(x.tipo==="acerto"&&x.mes)return x.mes===mon;return (x.data||"").slice(0,7)===mon}
 function dt(ms){return new Date(ms).toLocaleString("en-IE",{dateStyle:"short",timeStyle:"short"})}
@@ -72,7 +72,7 @@ function setMeVar(){var first=!me;me=umePid||"";if(me&&first){if(cfgLoaded)setWh
 
 function editDiv(){var e=editId&&items.filter(function(i){return i.id===editId})[0];if(e)return e.div||LEG;if(sopen&&$("f_v")){var sp0=itemSplit(toCents($("f_v").value));if(sp0&&sp0.div)return sp0.div}return snapDiv()}
 function saveEdit(id,u){var x=items.filter(function(i){return i.id===id})[0];if(!x)return;
-  logAct("compra_editada",desc(x)+" → "+desc(Object.assign({},x,u)));
+  if(!x.priv)logAct("compra_editada",desc(x)+" → "+desc(Object.assign({},x,u)));
   if(db){db.collection("lancamentos").doc(id).update(u).then(function(){toast("Updated ✅")}).catch(function(){msg="You don't have permission to edit.";render()})}
   else{Object.assign(x,u);toast("Updated ✅");render()}}
 function syncPal(){for(var i=0;i<CATS.length;i++)CATS[i][3]=temaCor(i);COLS=[0,1,2,3,4,5,6,7].map(temaCor)}
@@ -100,17 +100,28 @@ function fixaSt(f){var td=today(),mk=td.slice(0,7);
   if(dd===0)return{k:"soon",t:"due today",dd:dd};
   return{k:dd<=7?"soon":"wait",t:"due in "+dd+(dd===1?" day":" days")+" (the "+ord(+du.slice(8))+")",dd:dd};
 }
-function lancarFixa(id){var f=fixas.filter(function(x){return x.id===id})[0];if(!f)return;
+function fxAll(){return fixas.concat(ieGet().pfx.map(function(f){return Object.assign({},f,{priv:true,pid:me||f.pid})}))}
+function fxShare(f){if(f.priv)return 1;var sp=parts;parts=f.parts&&f.parts.length?f.parts:null;var dv=snapDiv();parts=sp;var g=me?gkey(me):"",s=0;for(var id in dv)if(!g||gkey(id)===g)s+=dv[id];return s}
+function fxSplit(f){var pn=(f.parts||[]).filter(function(id){return P(id)}).map(function(id){return P(id).nome});return pn.length?pn.join(", "):"Everyone"}
+function fxSub(f){return f.priv?"🔒 Only you":"Paid by "+esc(gname(gkey(f.pid)))+" · Split: "+esc(fxSplit(f))}
+function fxChips(){return cfg.pessoas.filter(function(p){return p.ativo!==false}).map(function(p){return '<button type="button" class="chip'+(!fxParts||fxParts.indexOf(p.id)>-1?" on":"")+'" data-fxp="'+esc(p.id)+'">'+esc(p.nome)+'</button>'}).join("")}
+function lancarFixa(id){var f=fxAll().filter(function(x){return x.id===id})[0];if(!f)return;
   var val=f.valor;if(f.var){var a0=prompt("Amount for "+f.nome+" this month ("+cfg.cur+")",(f.valor/100).toFixed(2));if(a0===null)return;val=toCents(a0);if(val<=0)return}
-  var td=today(),du=dueOf(f,td.slice(0,7)),sp=parts;parts=null;var dv=snapDiv();parts=sp;
-  save({tipo:"compra",pid:f.pid,valor:val,data:du<=td?du:td,cat:f.cat||"contas",local:f.nome,itens:"Recurring bill",div:dv,lanc:me||"",fixa:f.id,criado:Date.now()},"Bill added ✅");if(f.var&&db&&val!==f.valor)db.collection("fixas").doc(id).update({valor:val}).catch(function(){})}
+  var td=today(),du=dueOf(f,td.slice(0,7)),dv;
+  if(f.priv){dv={};dv[f.pid]=1}else{var sp=parts;parts=f.parts&&f.parts.length?f.parts:null;dv=snapDiv();parts=sp}
+  var d0={tipo:"compra",pid:f.pid,valor:val,data:du<=td?du:td,cat:f.cat||"contas",local:f.nome,itens:"Recurring bill",div:dv,lanc:me||"",fixa:f.id,criado:Date.now()};if(f.priv)d0.priv=true;
+  save(d0,"Bill added ✅");
+  if(f.var&&val!==f.valor){if(f.priv){var s0=ieGet(),b0=s0.pfx.filter(function(x){return x.id===id})[0];if(b0){b0.valor=val;ieSave()}}else if(db)db.collection("fixas").doc(id).update({valor:val}).catch(function(){})}}
 function addFixa(){var nome=$("fx_n").value.trim(),val=toCents($("fx_v").value),dia=parseInt($("fx_d").value,10);
   if(!nome||val<=0||!(dia>=1&&dia<=31)){msg="Enter a name, amount and day of the month (1 to 31).";render();return}
-  var d={nome:nome,valor:val,dia:dia,pid:$("fx_p").value,cat:$("fx_c").value,criado:Date.now()};if(fxVar)d.var=true;fxVar=false;msg="";
+  var d={nome:nome,valor:val,dia:dia,pid:$("fx_p").value,cat:$("fx_c").value,criado:Date.now()};if(fxVar)d.var=true;var pv=fxPriv,pp=fxParts;fxVar=false;fxPriv=false;fxParts=null;msg="";
+  if(pv){var s1=ieGet();d.pid=me||(cfg.pessoas[0]||{}).id||"";d.id="pf"+Date.now();s1.pfx.push(d);ieSave();toast("Private bill saved ✅");render();return}
+  if(pp&&pp.length)d.parts=pp;
   logAct("fixa_criada",nome+" · "+fmt(val)+" · day "+dia);
   if(db){db.collection("fixas").add(d).then(function(){toast("Recurring bill saved ✅")}).catch(function(){msg="You don't have permission.";render()})}
   else{fixas.push(Object.assign({id:"f"+Date.now()},d));toast("Recurring bill saved ✅");render()}}
-function removeFixa(id){var f=fixas.filter(function(x){return x.id===id})[0];if(!f||!confirm("Remove the recurring bill "+f.nome+"? Expenses already added will stay."))return;
+function removeFixa(id){var f=fxAll().filter(function(x){return x.id===id})[0];if(!f||!confirm("Remove the recurring bill "+f.nome+"? Expenses already added will stay."))return;
+  if(f.priv){var s2=ieGet();s2.pfx=s2.pfx.filter(function(x){return x.id!==id});ieSave();render();return}
   logAct("fixa_removida",f.nome);
   if(db){db.collection("fixas").doc(id).delete().catch(function(){msg="You don't have permission.";render()})}else{fixas=fixas.filter(function(x){return x.id!==id});render()}}
 var FCATS=[["doc","Document"],["contrato","Contract"],["recibo","Receipt / invoice"],["conta","Bill (electricity, internet…)"],["foto","Photo"],["outro","Other"]];
@@ -179,27 +190,27 @@ function viewArq(){
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 function viewFixas(){
-  var l=fixas.slice().sort(function(a,b){return (+a.dia||0)-(+b.dia||0)}),h='<div class="mut intro">Rent, electricity, internet… Set them up once and the app reminds you every month so you can add them with one tap.</div>';
+  var l=fxAll().sort(function(a,b){return (+a.dia||0)-(+b.dia||0)}),npl=cfg.pessoas.filter(function(p){return p.ativo!==false}).length,h='<div class="mut intro">Rent, electricity, internet… Set them up once and the app reminds you every month so you can add them with one tap.</div>';
   if(!l.length)h+='<div class="card empty">No recurring bills yet.</div>';
-  else h+='<div class="lst">'+l.map(function(f){var s2=fixaSt(f),c=catOf(f.cat);return '<div class="rw it"><div class="rw-m">'+ci(c)+'<div class="rw-t"><div class="hd">'+esc(f.nome)+(f.var?' <span class="tg">varies</span>':'')+'</div><div class="mut">Due on the '+ord(+f.dia)+' · '+esc(gname(gkey(f.pid)))+' · '+s2.t+'</div></div><div class="amt">'+fmt(f.valor)+'</div></div><div class="det"><div class="row">'+(s2.k==="ok"?"":'<button class="sm go" data-fl="'+esc(f.id)+'">Add now</button>')+'<button class="sm" data-fr="'+esc(f.id)+'">Remove</button></div></div></div>'}).join("")+'</div>';
-  h+='<div class="dh">New recurring bill'+hq("fxnew")+'</div><div class="card"><input id="fx_n" placeholder="Name (e.g. Rent, Internet)"><div class="row" style="margin-top:8px"><input id="fx_v" inputmode="decimal" placeholder="Amount ('+esc(cfg.cur)+')"><input id="fx_d" type="number" min="1" max="31" placeholder="Day of the month"></div><div class="row" style="margin-top:8px"><select id="fx_p">'+groups(true).map(function(k){return '<option value="'+esc(gfirst(k))+'">Paid by: '+esc(gname(k))+'</option>'}).join("")+'</select><select id="fx_c">'+CATS.map(function(c){return '<option value="'+c[0]+'"'+(c[0]==="contas"?" selected":"")+'>'+c[2]+'</option>'}).join("")+'</select></div><div class="chips" style="margin-top:8px"><button type="button" class="chip'+(fxVar?" on":"")+'" id="fx_vb">↕ Amount changes every month</button></div><button class="btn" id="fx_add">Save</button></div>';
+  else h+='<div class="lst">'+l.map(function(f){var s2=fixaSt(f),c=catOf(f.cat);return '<div class="rw it"><div class="rw-m">'+ci(c)+'<div class="rw-t"><div class="hd">'+esc(f.nome)+(f.var?' <span class="tg">varies</span>':'')+(f.priv?' <span class="tg">🔒 private</span>':'')+'</div><div class="mut">Due on the '+ord(+f.dia)+' · '+fxSub(f)+' · '+s2.t+'</div></div><div class="amt">'+fmt(f.valor)+'</div></div><div class="det"><div class="row">'+(s2.k==="ok"?"":'<button class="sm go" data-fl="'+esc(f.id)+'">Add now</button>')+'<button class="sm" data-fr="'+esc(f.id)+'">Remove</button></div></div></div>'}).join("")+'</div>';
+  h+='<div class="dh">New recurring bill'+hq("fxnew")+'</div><div class="card"><input id="fx_n" placeholder="Name (e.g. Rent, Internet)"><div class="row" style="margin-top:8px"><input id="fx_v" inputmode="decimal" placeholder="Amount ('+esc(cfg.cur)+')"><input id="fx_d" type="number" min="1" max="31" placeholder="Day of the month"></div><div id="fx_sh" style="display:'+(fxPriv?"none":"block")+'"><select id="fx_p" style="margin-top:8px">'+groups(true).map(function(k){return '<option value="'+esc(gfirst(k))+'">Paid by: '+esc(gname(k))+'</option>'}).join("")+'</select>'+(npl>1?'<label>Who will pay (split between)'+hq("fxsplit")+'</label><div class="chips">'+fxChips()+'</div>':'')+'</div><select id="fx_c" style="margin-top:8px">'+CATS.map(function(c){return '<option value="'+c[0]+'"'+(c[0]==="contas"?" selected":"")+'>'+c[2]+'</option>'}).join("")+'</select><div class="chips" style="margin-top:8px"><button type="button" class="chip'+(fxVar?" on":"")+'" id="fx_vb">↕ Amount changes every month</button>'+(npl>1?'<button type="button" class="chip'+(fxPriv?" on":"")+'" id="fx_pv">🔒 Private: only I can see it</button>':'')+'</div><button class="btn" id="fx_add">Save</button></div>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 function save(data,ok){
-  logAct(data.tipo==="acerto"?"acerto_pago":"compra_nova",desc(data));
+  if(!data.priv)logAct(data.tipo==="acerto"?"acerto_pago":"compra_nova",desc(data));
   if(db){return db.collection("lancamentos").add(data).then(function(ref){if(ok)toast(ok,function(){undoAdd(ref.id,data)});return ref}).catch(function(e){msg="Couldn't save: "+(e&&e.message||e);render()})}
   var nid="l"+Date.now();itemsAll.unshift(Object.assign({id:nid},data));if(ok)toast(ok,function(){undoAdd(nid,data)});render();return Promise.resolve();
 }
 function remove(id){
-  var x=items.filter(function(i){return i.id===id})[0];if(!x)return;logAct(isC(x)?"apagou_compra":"desfez_acerto",desc(x));
+  var x=items.filter(function(i){return i.id===id})[0];if(!x)return;if(!x.priv)logAct(isC(x)?"apagou_compra":"desfez_acerto",desc(x));
   var rec=Object.assign({},x);delete rec.id;rec.apagadoEm=Date.now();rec.apagadoPor=me||"";
   if(db){db.collection("historico").add(rec).then(function(r2){return db.collection("lancamentos").doc(id).delete().then(function(){toast("Deleted · kept in the Bin",function(){undoDel("lancamentos",rec,r2.id)})})}).catch(function(){msg="You don't have permission to delete.";render()})}
   else{itemsAll=itemsAll.filter(function(i){return i.id!==id});rec.id="h"+Date.now();hist.unshift(rec);render()}
 }
-function undoDel(col,rec,hid){var back=Object.assign({},rec);delete back.apagadoEm;delete back.apagadoPor;logAct("restaurou",descAny(back));
+function undoDel(col,rec,hid){var back=Object.assign({},rec);delete back.apagadoEm;delete back.apagadoPor;if(!back.priv)logAct("restaurou",descAny(back));
   db.collection(col).add(back).then(function(){return db.collection("historico").doc(hid).delete()}).then(function(){toast("Restored ♻️")}).catch(function(){msg="You don't have permission to restore.";render()})}
 function restore(id){
-  var x=hist.filter(function(i){return i.id===id})[0];if(!x)return;logAct("restaurou",descAny(x));
+  var x=hist.filter(function(i){return i.id===id})[0];if(!x)return;if(!x.priv)logAct("restaurou",descAny(x));
   var rec=Object.assign({},x);delete rec.id;delete rec.apagadoEm;delete rec.apagadoPor;
   if(db){db.collection(x.tipo==="nota"?"notas":"lancamentos").add(rec).then(function(){return db.collection("historico").doc(id).delete()}).then(function(){toast("Restored ♻️")}).catch(function(){msg="You don't have permission to restore.";render()})}
   else{hist=hist.filter(function(i){return i.id!==id});rec.id="l"+Date.now();(x.tipo==="nota"?notas:itemsAll).unshift(rec);toast("Restored ♻️");render()}
@@ -305,7 +316,7 @@ function toggleRem(){
 function checkRem(){try{if(!remOn())return;var td=today();if(localStorage.getItem("mi:remday")===td)return;
   var l=notas.filter(function(n){return !n.feito&&!n.lista&&n.data&&visNote(n)&&n.data<=addDays(1)}).map(function(n){return{d:n.data,t:String(n.texto).slice(0,50)}});
   evs.forEach(function(e){if(!visNote(e))return;for(var k=0;k<2;k++){var d1=addDays(k);if(evOn(e,d1))l.push({d:d1,t:(e.hora&&!e.dia?e.hora+" ":"")+String(e.titulo).slice(0,50)})}});
-  fixas.forEach(function(f){var s=fixaSt(f);if(s.k!=="ok"&&s.dd<=2&&s.dd>=-10)l.push({d:addDays(s.dd),t:f.nome+" · "+fmt(f.valor)})});
+  fxAll().forEach(function(f){var s=fixaSt(f);if(s.k!=="ok"&&s.dd<=2&&s.dd>=-10)l.push({d:addDays(s.dd),t:f.nome+" · "+fmt(f.valor)})});
   if(!l.length)return;l.sort(function(a,b){return a.d.localeCompare(b.d)});
   localStorage.setItem("mi:remday",td);
   var body=l.slice(0,4).map(function(n){var d=daysTo(n.d);return (d<0?"Overdue: ":d===0?"Today: ":"Tomorrow: ")+n.t}).join("\n"),o={body:body,icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:"mi-rem"},ttl="My Ireland · "+l.length+(l.length===1?" reminder":" reminders");
@@ -526,7 +537,7 @@ function appendList(t,ls){var upd={texto:lines(t).concat(ls).join("\n")};logAct(
 function nBadge(){var td=today(),c=0;notas.forEach(function(x){if(!x.feito&&!x.lista&&visNote(x)&&x.data&&x.data<=td)c++});return c}
 function topLocs(){var c={};items.forEach(function(x){if(isC(x)&&x.local)c[x.local]=(c[x.local]||0)+1});var a=Object.keys(c).sort(function(p,r){return c[r]-c[p]}).slice(0,5);STORES.forEach(function(x){if(a.length<5&&a.indexOf(x)<0)a.push(x)});return a}
 function dayHdr(d){return '<div class="dh">'+(d===today()?"Today":d===addDays(-1)?"Yesterday":(d?esc(dlabel(d)):"No date"))+'</div>'}
-function undoAdd(id,data){logAct("desfez_lancamento",desc(data));if(db){db.collection("lancamentos").doc(id).delete().catch(function(){msg="You don't have permission.";render()})}else{itemsAll=itemsAll.filter(function(i){return i.id!==id});render()}}
+function undoAdd(id,data){if(!data.priv)logAct("desfez_lancamento",desc(data));if(db){db.collection("lancamentos").doc(id).delete().catch(function(){msg="You don't have permission.";render()})}else{itemsAll=itemsAll.filter(function(i){return i.id!==id});render()}}
 function togglePin(id){var n=notas.filter(function(i){return i.id===id})[0];if(!n)return;logAct(n.fixado?"aviso_desafixado":"aviso_fixado",descAny(n));
   if(db){db.collection("notas").doc(id).update({fixado:!n.fixado}).catch(function(){msg="You don't have permission.";render()})}else{n.fixado=!n.fixado;render()}}
 function daysTo(d){return Math.round((new Date(d+"T12:00:00")-new Date(today()+"T12:00:00"))/864e5)}
@@ -598,7 +609,7 @@ function calItems(d){var o=[],h=hols(+d.slice(0,4))[d];
   if(h)o.push({k:"hol",t:h,h:""});
   evs.forEach(function(e){if(visNote(e)&&evOn(e,d))o.push({k:"ev",id:e.id,e:e,t:e.titulo,h:e.dia?"":(e.hora||""),hf:e.dia?"":(e.fim||""),imp:e.imp})});
   notas.forEach(function(n){if(n.data===d&&visNote(n))o.push({k:"note",id:n.id,n:n,t:n.lista?"Shopping list ("+lines(n).length+")":String(n.texto||"").split("\n")[0].slice(0,90),h:"",imp:n.imp,done:n.feito,ic:n.lista?"🛒":""})});
-  fixas.forEach(function(f){if(dueOf(f,d.slice(0,7))===d&&(!f.criado||d>=ymd(new Date(f.criado))))o.push({k:"bill",id:f.id,f:f,t:f.nome,h:""})});
+  fxAll().forEach(function(f){if(dueOf(f,d.slice(0,7))===d&&(!f.criado||d>=ymd(new Date(f.criado))))o.push({k:"bill",id:f.id,f:f,t:f.nome,h:""})});
   var m=mealList(d);if(m.length)o.push({k:"meal",m:m,t:m.map(function(r,i){return r.n||"Meal "+(i+1)}).join(", "),h:""});
   o.forEach(function(it,i){it.i=i});return o}
 function itSub(it){
@@ -628,7 +639,7 @@ function sheetEvView(id,d){
 function sheetBill(f,d){
   var cur=d.slice(0,7)===today().slice(0,7),s=cur?fixaSt(f):null;
   var h='<div class="sh-h">'+ci(catOf(f.cat)).replace('class="ci"','class="ci xl"')+'<div><div class="mut">Recurring bill</div><div class="hd" style="font-size:17px">'+esc(f.nome)+'</div></div></div>';
-  h+='<div class="kvs"><div><span>Amount</span><b>'+fmt(f.valor)+(f.var?' (varies)':'')+'</b></div><div><span>Due</span><b>'+esc(longDate(d))+'</b></div><div><span>Paid by</span><b>'+esc(gname(gkey(f.pid)))+'</b></div>'+(s?'<div><span>Status</span><b>'+esc(s.t)+'</b></div>':'')+'</div>';
+  h+='<div class="kvs"><div><span>Amount</span><b>'+fmt(f.valor)+(f.var?' (varies)':'')+'</b></div><div><span>Due</span><b>'+esc(longDate(d))+'</b></div>'+(f.priv?'<div><span>Visible to</span><b>Only you</b></div>':'<div><span>Paid by</span><b>'+esc(gname(gkey(f.pid)))+'</b></div><div><span>Split between</span><b>'+esc(fxSplit(f))+'</b></div>')+(s?'<div><span>Status</span><b>'+esc(s.t)+'</b></div>':'')+'</div>';
   h+='<div class="row">'+(s&&s.k!=="ok"?'<button class="sm go" data-x="add">Add now</button>':'')+'<button class="sm" data-x="mg">Manage bills</button><button class="sm" data-x="bk">‹ Day</button></div>';
   openSheet(h,function(o){var a=o.querySelector('[data-x="add"]');if(a)a.onclick=function(){closeSheet();lancarFixa(f.id)};o.querySelector('[data-x="mg"]').onclick=function(){closeSheet();tab="fixas";render();window.scrollTo(0,0)};o.querySelector('[data-x="bk"]').onclick=function(){closeSheet();openDay(d)}})}
 function sheetHol(n,d){
@@ -843,7 +854,7 @@ function viewInicio(){
   var urg=notas.filter(function(n){return !n.feito&&!n.lista&&visNote(n)&&n.fixado&&!n.data&&!n.imp}).slice(0,3);
   var nl=0;notas.forEach(function(n){if(!n.feito&&n.lista&&visNote(n)){var ck=n.chk||[];lines(n).forEach(function(s){if(ck.indexOf(s)<0)nl++})}});
   if(urg.length||nl)h+='<div class="sh"><b>Notices'+hq("avisos")+'</b><button class="lnk" data-go="avisos">View all</button></div><div class="lst">'+urg.map(noteCard).join("")+(nl?'<button class="mrow" data-go="avisos"><span class="mi-i">🛒</span><span class="mi-t"><b>Shopping list</b><small>'+nl+(nl>1?" items":" item")+' to buy</small></span><span class="chev">›</span></button>':"")+'</div>';
-  var fx=fixas.map(function(f){return{f:f,s:fixaSt(f)}}).filter(function(o){return o.s.k==="late"||o.s.k==="soon"}).sort(function(p,q2){return p.s.dd-q2.s.dd}).slice(0,3);
+  var fx=fxAll().map(function(f){return{f:f,s:fixaSt(f)}}).filter(function(o){return o.s.k==="late"||o.s.k==="soon"}).sort(function(p,q2){return p.s.dd-q2.s.dd}).slice(0,3);
   if(fx.length)h+='<div class="sh"><b>Recurring bills'+hq("fixas")+'</b><button class="lnk" data-go="fixas">Manage</button></div><div class="lst">'+fx.map(function(o){return '<div class="rw"><div class="rw-m">'+ci(catOf(o.f.cat))+'<div class="rw-t"><div class="hd">'+esc(o.f.nome)+'</div><div class="mut">'+o.s.t+'</div></div><div class="amt">'+fmt(o.f.valor)+'</div><button class="sm go" data-fl="'+esc(o.f.id)+'">Add</button></div></div>'}).join("")+'</div>';
   var rc=items.filter(isC).sort(function(a,b){return (b.data||"").localeCompare(a.data||"")||(b.criado||0)-(a.criado||0)}).slice(0,5);
   if(rc.length)h+='<div class="sh"><b>Latest expenses'+hq("latest")+'</b><button class="lnk" data-go="lista">View all</button></div><div class="lst">'+rc.map(function(x){return gRow(x,true)}).join("")+'</div>';
@@ -861,10 +872,9 @@ function exportCsv(){
   a.href=u;a.download="my-ireland-expenses.csv";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);toast("File downloaded ✅")}
 function viewMeta(){
   var s=ieGet(),sal=s.sal||0,goal=s.meta||0,td=today(),mk=td.slice(0,7),dm=dim(+mk.slice(0,4),+mk.slice(5)),dn=+td.slice(8),left=dm-dn;
-  var g=me?gkey(me):"",dv=snapDiv(),sh=0;for(var id in dv)if(!g||gkey(id)===g)sh+=dv[id];
   var spent=0,vari=0,pend=0;
   items.forEach(function(x){if(!isC(x)||(x.data||"").slice(0,7)!==mk)return;var m=myShare(x);spent+=m;if(!x.fixa)vari+=m});
-  fixas.forEach(function(f){if(fixaSt(f).k!=="ok")pend+=Math.round(f.valor*sh)});
+  fxAll().forEach(function(f){if(fixaSt(f).k!=="ok")pend+=Math.round(f.valor*fxShare(f))});
   var fc=spent+pend+Math.round(vari/Math.max(1,dn)*left);
   var h='<div class="mut intro">Set how much you want to save each month. The app uses your private monthly salary and your share of the expenses to show how the month is going. Only you see this.</div><div class="card"><label style="margin-top:0">Monthly savings goal ('+esc(cfg.cur)+')</label><input id="mt_v" inputmode="decimal" placeholder="0.00" value="'+(goal?esc((goal/100).toFixed(2)):"")+'"><div class="mut" style="margin-top:6px">Saved automatically when you leave the field.</div></div>';
   if(!sal)return h+'<div class="card"><div class="mut">To see the forecast, first fill in your monthly salary.</div><button class="btn" data-go="sal">Set my salary</button></div>';
@@ -872,6 +882,26 @@ function viewMeta(){
   h+='<div class="dh">'+esc(mlabel(mk))+'</div><div class="card"><div class="kvs"><div><span>Salary</span><b>'+fmt(sal)+'</b></div><div><span>Goal</span><b>'+fmt(goal)+'</b></div><div><span>Available to spend</span><b>'+fmt(Math.max(0,bud))+'</b></div><div><span>Spent so far (your share)</span><b>'+fmt(spent)+'</b></div><div><span>Recurring bills still to come</span><b>'+fmt(pend)+'</b></div><div><span>Forecast for the end of the month</span><b class="'+(ok?"pos":"neg")+'">'+fmt(fc)+'</b></div></div><div class="bar" style="margin-top:10px"><i style="width:0;background:'+(ok?"var(--ac)":"var(--bad,#c26f6f)")+'" data-bw="'+pc+'"></i></div></div>';
   h+='<div class="card"><b>'+(ok?"👍 On track":"⚠️ Over the budget")+'</b><div class="mut" style="margin-top:4px">'+(ok?"At this pace you should save about "+fmt(sal-fc)+" this month.":"At this pace you will spend "+fmt(fc-bud)+" more than planned.")+'</div>'+(left>0?'<div class="mut" style="margin-top:4px">'+(rest>0?"You can spend about "+fmt(Math.round(rest/left))+" per day for the rest of the month.":"The budget for this month is already used up.")+'</div>':'')+'</div>';
   return h}
+function mAdd(k,n){var p=k.split("-"),d=new Date(+p[0],+p[1]-1+n,1);return d.getFullYear()+"-"+pad(d.getMonth()+1)}
+function viewOv(){
+  var s=ieGet(),sal=s.sal||0,mk=today().slice(0,7),h='<div class="mut intro">Your salary minus your share of the expenses, month by month. Past months use what was really spent; future months use your recurring bills. Only you see this.</div>';
+  if(!sal)return h+'<div class="card"><div class="mut">To see the overview, first fill in your monthly salary.</div><button class="btn" data-go="sal">Set my salary</button></div>';
+  var sp={},vr={},first=mk,fl=fxAll(),pend=0,fut=0;
+  items.forEach(function(x){if(!isC(x))return;var m=(x.data||"").slice(0,7);if(!m)return;var v=myShare(x);sp[m]=(sp[m]||0)+v;if(!x.fixa)vr[m]=(vr[m]||0)+v;if(m<first)first=m});
+  var lo=mAdd(mk,-12);if(first<lo)first=lo;
+  fl.forEach(function(f){var v=Math.round(f.valor*fxShare(f));fut+=v;if(fixaSt(f).k!=="ok")pend+=v});
+  var avg=0,an=0,k;for(k=mAdd(mk,-3);k<mk;k=mAdd(k,1)){if(k>=first){avg+=vr[k]||0;an++}}avg=an?Math.round(avg/an):0;
+  var rows=[],end=mAdd(mk,12);
+  for(k=first;k<=end;k=mAdd(k,1)){var o=sp[k]||0;if(k===mk){o+=pend;if(ovAvg)o+=Math.max(0,avg-(vr[k]||0))}else if(k>mk){o+=fut;if(ovAvg)o+=avg}rows.push({k:k,out:o,left:sal-o})}
+  var fm=rows.filter(function(r){return r.k>=mk}),acc=0;fm.forEach(function(r){acc+=r.left;r.acc=acc});
+  var red=fm.filter(function(r){return r.left<0}).length,avgL=Math.round(acc/fm.length);
+  h+='<div class="card"><div class="kvs"><div><span>Salary per month</span><b>'+fmt(sal)+'</b></div><div><span>Your recurring bills per month</span><b>'+fmt(fut)+'</b></div><div><span>Average left per month</span><b class="'+(avgL<0?"neg":"pos")+'">'+(avgL<0?"−":"")+fmt(Math.abs(avgL))+'</b></div><div><span>Total until '+esc(mlabel(end))+'</span><b class="'+(acc<0?"neg":"pos")+'">'+(acc<0?"−":"")+fmt(Math.abs(acc))+'</b></div><div><span>Months in the red</span><b class="'+(red?"neg":"pos")+'">'+(red?red+" of "+fm.length:"none")+'</b></div></div><div class="chips" style="margin-top:10px"><button type="button" class="chip'+(ovAvg?" on":"")+'" data-ovavg="1">Include my usual everyday spending'+(avg?" ("+fmt(avg)+"/month)":"")+'</button></div></div>';
+  var row=function(r){var cur=r.k===mk,fu=r.k>mk,neg=r.left<0,pc=Math.min(100,Math.max(0,Math.round(r.out/sal*100)));
+    return '<div class="rw"><div class="rw-m"><div class="rw-t"><div class="top"><span class="hd">'+esc(mlabel(r.k))+(cur?' <span class="tg">now</span>':'')+'</span><b class="'+(neg?"neg":"pos")+'">'+(neg?"−":"+")+fmt(Math.abs(r.left))+'</b></div><div class="mut">'+(fu?"Planned ":cur?"Spent + bills to come ":"Spent ")+fmt(r.out)+' of '+fmt(sal)+(r.acc!=null?' · accumulated '+(r.acc<0?"−":"+")+fmt(Math.abs(r.acc)):'')+'</div><div class="bar"><i style="width:0;background:'+(neg?"var(--bad,#c26f6f)":"var(--ac)")+'" data-bw="'+pc+'"></i></div></div></div></div>'};
+  h+='<div class="dh">This month and coming</div><div class="lst">'+fm.map(row).join("")+'</div>';
+  var past=rows.filter(function(r){return r.k<mk}).reverse();
+  if(past.length)h+='<div class="dh">Past months</div><div class="lst">'+past.map(row).join("")+'</div>';
+  return h+'<div class="mut" style="margin:10px 4px 0">Your current salary is used for every month. Future months only count your recurring bills, plus any expense already dated in the future.</div>'}
 function pbKey(t){return String(t||"").trim().toLowerCase()}
 function pbMap(){var m={};ieGet().pr.slice().sort(function(a,b){return (a.d||"").localeCompare(b.d||"")}).forEach(function(e){var k=pbKey(e.i),o=m[k]||(m[k]={n:e.n||e.i,st:{}});o.n=e.n||o.n;o.st[e.s]=e});return m}
 function pbCheap(o){var b=null;for(var s in o.st)if(!b||o.st[s].p<b.p)b=o.st[s];return b}
@@ -917,7 +947,7 @@ function importBackup(f){
   var r=new FileReader();r.onload=function(){var j;try{j=JSON.parse(String(r.result))}catch(e){j=null}
     var p=j&&j.app==="My Ireland"&&j.privado;if(!p||typeof p!=="object"){msg="This is not a valid My Ireland backup.";render();return}
     if(!confirm("Replace your private data (salary, goal, prices, transfers, documents, checklist) with the backup?"))return;
-    var s=ieGet();s.chk=(p.chk&&typeof p.chk==="object"&&!Array.isArray(p.chk))?p.chk:{};s.docs=Array.isArray(p.docs)?p.docs.slice(0,200):[];s.pr=Array.isArray(p.pr)?p.pr.slice(-500):[];s.env=Array.isArray(p.env)?p.env.slice(-500):[];s.fx=+p.fx||0;s.fxd=String(p.fxd||"");s.sal=+p.sal||0;s.meta=+p.meta||0;
+    var s=ieGet();s.chk=(p.chk&&typeof p.chk==="object"&&!Array.isArray(p.chk))?p.chk:{};s.docs=Array.isArray(p.docs)?p.docs.slice(0,200):[];s.pr=Array.isArray(p.pr)?p.pr.slice(-500):[];s.env=Array.isArray(p.env)?p.env.slice(-500):[];s.pfx=Array.isArray(p.pfx)?p.pfx.slice(0,100):[];s.fx=+p.fx||0;s.fxd=String(p.fxd||"");s.sal=+p.sal||0;s.meta=+p.meta||0;
     ieSave();msg="";toast("Private data restored ✅");render()};
   r.readAsText(f)}
 var sdraft=[],sopen=false,cmpA="",cmpB="",vgOpen={};
@@ -997,11 +1027,11 @@ function viewGastos(){
   return h;
 }
 function viewMais(){
-  var act=cfg.pessoas.filter(function(p){return p.ativo!==false}),due=fixas.filter(function(f){var k=fixaSt(f).k;return k==="late"||k==="soon"}).length,ts=temaLer(),th=temaBuild(ts.id,ts.c);
+  var act=cfg.pessoas.filter(function(p){return p.ativo!==false}),due=fxAll().filter(function(f){var k=fixaSt(f).k;return k==="late"||k==="soon"}).length,ts=temaLer(),th=temaBuild(ts.id,ts.c);
   var it=function(go,ic,t,sb,bd){return '<button class="mrow" data-go="'+go+'"><span class="mi-i">'+ic+'</span><span class="mi-t"><b>'+t+'</b><small>'+sb+'</small></span>'+(bd?'<i class="bdg2">'+bd+'</i>':'')+'<span class="chev">›</span></button>'};
   var vote=user?pendProps().filter(function(x){return !(x.aprovacoes||{})[user.uid]}).length:0,hs=isShared()?"Shared · "+members.length+(members.length===1?" member":" members"):"Personal house";
   return (isAdm?'<div class="lst"><button class="mrow" data-adm="1"><span class="mi-i">🛠️</span><span class="mi-t"><b>Admin dashboard</b><small>Users, houses and messages</small></span><span class="chev">›</span></button></div>':'')
-  +'<div class="dh">Money</div><div class="lst">'+it("fixas","🔁","Recurring bills","Rent, electricity, internet…",due||"")+it("orc","🎯","Category limits","Warning when you get close","")+it("cobr","🔔","Who owes you","Send a friendly reminder","")+it("viag","🧳","Trips and events","Total and split for each trip","")+it("gast","📊","Spending history","Past months, summary and details","")+it("cmp","🔀","Compare months","See where spending went up or down","")+'</div>'
+  +'<div class="dh">Money</div><div class="lst">'+it("fixas","🔁","Recurring bills","Rent, electricity, internet…",due||"")+it("ov","📈","Monthly overview","What is left each month, past and future","")+it("orc","🎯","Category limits","Warning when you get close","")+it("cobr","🔔","Who owes you","Send a friendly reminder","")+it("viag","🧳","Trips and events","Total and split for each trip","")+it("gast","📊","Spending history","Past months, summary and details","")+it("cmp","🔀","Compare months","See where spending went up or down","")+'</div>'
   +'<div class="dh">House</div><div class="lst">'+it("casa","🏠","My house",hs,vote||"")+it("pessoas","👥","People and shares",esc(act.map(function(p){return p.nome}).join(", ")),"")+it("arq","📁","Files","Household documents",arqAll().length||"")+it("log","📜","History","Who changed what, and when","")+it("hist","🗑️","Bin","Deleted items you can restore",hist.length||"")+'</div>'
   +'<div class="dh">Settling in Ireland</div><div class="lst">'+ieMaisRows(it)+'</div>'
   +'<div class="dh">Me</div><div class="lst">'+it("perfil","🙂","My profile","Name, photo, phone","")+it("tema","🎨","Appearance",esc(th.n),"")+it("conta","⚙️","Account",db&&user?esc(user.email||""):"","")+'</div>'
@@ -1217,6 +1247,8 @@ housecode:["House code","A 10-character code that identifies your house.","Send 
 joincode:["House code","The code of a house that already exists.","Ask a housemate for the code (More > My house), type it and tap Join house."],
 whoru:["Who are you?","Links your account to a person in the house.","Pick your name from the list. If you are not on it, add yourself as a new person."],
 fxnew:["New recurring bill","Creates a bill that is due every month.","Fill in the name, amount, day of the month, who pays and the category. Turn on “Amount changes every month” if it varies, such as electricity: the app asks for the amount each time."],
+fxsplit:["Who will pay","The people who share this bill each month.","Everyone is selected by default. Untick the people who do not use it: only the ones selected split the bill, using their shares."],
+ov:["Monthly overview","Your salary minus your share of the expenses, month by month, for past and future months.","Past months use what was really spent. This month adds the bills still to come. Future months use your recurring bills (turn on the chip to also include your usual everyday spending). Green is money left, red is money missing. Only you see it."],
 arqvis:["Who can see it","Controls who can open this file.","Household is visible to everyone in the house. Only me / choose lets you pick specific people."],
 chat:["Chat","A chat with your house and a public one for all users.","My house is private to your house. Everyone is public, so never share bank details or addresses. Messages disappear after 15 days."],
 nopts:["Notices and shopping list","How the noticeboard works.","Notice is for reminders and tasks. Shopping list gathers items together and you tick them off. Pin keeps it on top. Date and recipient add a countdown and say who it is for."]
@@ -1237,7 +1269,8 @@ var TUT=[
 ["📊","Expenses and reports","List, Split and charts","<ul><li>The <b>Expenses</b> tab has two views: <b>List</b> and <b>Split</b>.</li><li>Use ‹ › to change month or <b>View all</b> for every month.</li><li>In List you can search and filter by payer or category. Tap an expense to <b>Edit</b>, <b>Repeat</b>, attach a <b>Receipt</b> or <b>Delete</b>.</li><li>In Split you see what is still to settle, who paid how much, the last 6 months chart and spending by category. <b>Share summary</b> sends a short report.</li></ul>"],
 ["🔔","Notices and shopping list","The noticeboard","<ul><li>Open the <b>Notices</b> tab. Choose <b>Notice</b> or <b>Shopping list</b>, type and tap Add.</li><li>For the shopping list, type an item and tap Add (or separate several with commas). Each item is its own row: tap to tick it, ✕ to remove it.</li><li><b>Pin to top</b> keeps a notice up there. <b>Date and recipient</b> adds a due date (it shows in the Calendar; add ⭐ Important to see a countdown on Home) and who it is for.</li><li>Tap <b>Mark as done</b> when finished. Use the chips to see Pending, Completed, All or Just mine.</li></ul>"],
 ["📅","Calendar","Events, menus and shopping","<ul><li>Open <b>Notices</b> and choose <b>Calendar</b>. Use ‹ › to change month, or tap the month name to pick a month and year.</li><li>Tap a day to see it hour by hour, like Outlook. Notices with a date, recurring bills and Irish public holidays appear on their own.</li><li><b>＋ Event</b>: title, date, start and end time (or All day), repeat (daily, weekly, monthly, yearly), who it is for and ⭐ Important.</li><li><b>🍽 Menu</b>: add one or more meals for the day (naming them is optional) and list the ingredients. Tap <b>Add to shopping list</b> to send the ingredients to the shopping list, or add the whole week at once.</li><li>Home only shows what is planned for <b>today</b> and the things marked <b>⭐ Important</b>, with a countdown.</li></ul>"],
-["🔁","Recurring bills","Rent, electricity, internet","<ul><li>Go to <b>More > Recurring bills</b> and create the bill with the name, amount, due day, who pays and category.</li><li>Turn on <b>Amount changes every month</b> for bills like electricity: the app asks for the amount each time.</li><li>When a bill is due or overdue, Home shows it. Tap <b>Add</b> and the expense is created.</li></ul>"],
+["🔁","Recurring bills","Rent, electricity, internet","<ul><li>Go to <b>More > Recurring bills</b> and create the bill with the name, amount, due day, who pays and category.</li><li>Turn on <b>Amount changes every month</b> for bills like electricity: the app asks for the amount each time.</li><li>Under <b>Who will pay</b>, untick the people who do not share the bill. Choose <b>Private</b> and only you will see that bill and the expense it creates.</li><li>When a bill is due or overdue, Home shows it. Tap <b>Add</b> and the expense is created.</li></ul>"],
+["📈","Monthly overview","What is left each month","<ul><li>Go to <b>More > Monthly overview</b>. Fill in your <b>Monthly salary</b> first.</li><li>Each month shows your salary minus your share of the expenses. Green is what is left, red is what is missing.</li><li>Past months use the real expenses. This month adds the recurring bills still to come. Future months use your recurring bills.</li><li>Turn on <b>Include my usual everyday spending</b> to also count the average of your other expenses over the last 3 months.</li><li>Only you see this page.</li></ul>"],
 ["🎯","Category limits","Spending alerts","<ul><li>Go to <b>More > Category limits</b> and type a monthly limit for the categories you want.</li><li>Home shows a progress bar and warns you when you reach 80%.</li></ul>"],
 ["📁","Files","Documents and receipts","<ul><li>Go to <b>More > Files</b> and tap Upload (maximum 6 MB; photos are shrunk automatically).</li><li>Choose who can see it: <b>Household</b> or <b>Only me / choose</b> specific people.</li><li>Tabs: Household, Mine and Shared with me. You can also attach a receipt to an expense directly.</li></ul>"],
 ["💬","Chat","Talk to your house","<ul><li>Tap the round chat button at the bottom right.</li><li><b>My house</b> is private to your house. <b>Everyone</b> is public to all users.</li><li>Messages disappear after 15 days. You can delete your own messages. Never share bank details or addresses.</li></ul>"],
@@ -1333,7 +1366,7 @@ function bindAuth(v){
   var ms=$("me_sel");if(ms)ms.onchange=function(){setMe(ms.value)};
   Array.prototype.forEach.call(v.querySelectorAll("[data-iam]"),function(b){b.onclick=function(){setMe(b.getAttribute("data-iam"))}});
 }
-var SUBS=["trans","cmp","viag","cobr","env","preco","bkp","meta","gast","sal","chk","docs","fx","pessoas","tema","orc","conta","fixas","arq","hist","doar","casa","perfil","log","msg","tut"];
+var SUBS=["ov","trans","cmp","viag","cobr","env","preco","bkp","meta","gast","sal","chk","docs","fx","pessoas","tema","orc","conta","fixas","arq","hist","doar","casa","perfil","log","msg","tut"];
 var doarOpt="";
 function copyTxt(t){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){toast("Copied ✅")}).catch(function(){toast(t)});else toast(t)}
 function viewDoar(){
@@ -1351,8 +1384,8 @@ var IE_DOCS=[["Passport","🛂"],["IRP card","🪪"],["Visa","📄"],["Health in
 function ieKey(){return "mi:ie:"+(user?user.uid:"local")}
 function ieGet(){
   if(!ieS){var o=null;try{o=JSON.parse(localStorage.getItem(ieKey())||"null")}catch(e){}
-    ieS={chk:(o&&o.chk)||{},docs:(o&&o.docs)||[],fx:(o&&+o.fx)||0,fxd:(o&&o.fxd)||"",sal:(o&&+o.sal)||0,meta:(o&&+o.meta)||0,pr:(o&&o.pr)||[],env:(o&&o.env)||[]};
-    if(db&&db.root&&user&&!ieLoading){ieLoading=true;db.collection("privado").doc(user.uid).get().then(function(sn){if(sn.exists){var d=sn.data();ieS={chk:d.chk||{},docs:d.docs||[],fx:+d.fx||0,fxd:d.fxd||"",sal:+d.sal||0,meta:+d.meta||0,pr:d.pr||[],env:d.env||[]};try{localStorage.setItem(ieKey(),JSON.stringify(ieS))}catch(e){}rq()}}).catch(function(){})}}
+    ieS={chk:(o&&o.chk)||{},docs:(o&&o.docs)||[],fx:(o&&+o.fx)||0,fxd:(o&&o.fxd)||"",sal:(o&&+o.sal)||0,meta:(o&&+o.meta)||0,pr:(o&&o.pr)||[],env:(o&&o.env)||[],pfx:(o&&o.pfx)||[]};
+    if(db&&db.root&&user&&!ieLoading){ieLoading=true;db.collection("privado").doc(user.uid).get().then(function(sn){if(sn.exists){var d=sn.data();ieS={chk:d.chk||{},docs:d.docs||[],fx:+d.fx||0,fxd:d.fxd||"",sal:+d.sal||0,meta:+d.meta||0,pr:d.pr||[],env:d.env||[],pfx:d.pfx||[]};try{localStorage.setItem(ieKey(),JSON.stringify(ieS))}catch(e){}rq()}}).catch(function(){})}}
   return ieS}
 function ieSave(){var o=ieGet();try{localStorage.setItem(ieKey(),JSON.stringify(o))}catch(e){}
   if(db&&db.root&&user)db.collection("privado").doc(user.uid).set(o).catch(function(){})}
@@ -1416,14 +1449,15 @@ function bindIe(v){
   if(fa&&fb&&rt){fa.oninput=function(){var n=ieNum(fa.value);fb.value=n?(n*rt).toFixed(2):""};fb.oninput=function(){var n=ieNum(fb.value);fa.value=n?(n/rt).toFixed(2):""}}
 }
 function helpKey(){return tab==="avisos"&&avView==="cal"?"cal":tab}
-function ptitle(){return tab==="nova"&&editId?"Edit expense":({lista:"Expenses",div:"Expenses",nova:"New expense",avisos:avView==="cal"?"Calendar":"Noticeboard",mais:"More",pessoas:"People",tema:"Appearance",orc:"Limits",doar:"Support the app",conta:"Account",casa:"My house",perfil:"My profile",log:"History",msg:"Message the admin",fixas:"Recurring bills",arq:"Files",hist:"Bin",gast:"Spending history",meta:"Savings goal",cobr:"Who owes you",cmp:"Compare months",trans:"Dublin transport",viag:"Trips and events",env:"Money sent to Brazil",preco:"Price book",bkp:"Backup",tut:"Tutorial",chk:"Arrival checklist",docs:"Documents",fx:"Currency",sal:"Monthly salary"})[tab]||""}
+function ptitle(){return tab==="nova"&&editId?"Edit expense":({lista:"Expenses",div:"Expenses",nova:"New expense",avisos:avView==="cal"?"Calendar":"Noticeboard",mais:"More",pessoas:"People",tema:"Appearance",orc:"Limits",doar:"Support the app",conta:"Account",casa:"My house",perfil:"My profile",log:"History",msg:"Message the admin",fixas:"Recurring bills",arq:"Files",hist:"Bin",gast:"Spending history",meta:"Savings goal",cobr:"Who owes you",cmp:"Compare months",trans:"Dublin transport",viag:"Trips and events",env:"Money sent to Brazil",preco:"Price book",bkp:"Backup",tut:"Tutorial",chk:"Arrival checklist",docs:"Documents",fx:"Currency",sal:"Monthly salary",ov:"Monthly overview"})[tab]||""}
 function render(){
   var rf=!!(document.activeElement&&document.activeElement.id==="n_t");
   refMap=null;
   if(tab!==shownTab){shownTab=tab;if(!popping){try{history.pushState({t:tab},"")}catch(e){}}}popping=false;
   if(tab!=="nova"){pre=null;catT=false;whoT=false;sdraft=[];sopen=false}
+  if(tab!=="fixas"){fxPriv=false;fxParts=null;fxVar=false}
   items=itemsAll.filter(visX);
-  if(ready&&me&&(notas.length||evs.length||fixas.length))checkRem();
+  if(ready&&me&&(notas.length||evs.length||fxAll().length))checkRem();
   $("warn").innerHTML=local?'<div class="warn">No connection to Firebase (or firebase-config.js has not been filled in yet). Check the setup steps.</div>':"";
   $("mlb").textContent=all?"All months":mlabel(mon);
   var sm=(tab==="lista"||tab==="div");document.querySelector(".mon").style.display=sm?"":"none";$("allb").style.display=sm?"":"none";
@@ -1442,7 +1476,7 @@ function render(){
   if(db&&user&&needCasa()){v.innerHTML=viewCasa();bindAuth(v);return}
   if(db&&user&&needWho()){v.innerHTML=viewWho();bindAuth(v);return}
   var list=items.filter(inPeriod),listAll=itemsAll.filter(inPeriod);
-  v.innerHTML=(tab==="inicio"?"":'<div class="pt">'+(sub?'<button class="back" data-go="mais" aria-label="Back">‹</button>':'')+'<h2>'+esc(ptitle())+'</h2>'+hq(helpKey())+'</div>')+(tab==="inicio"?viewInicio():tab==="nova"?viewNova():tab==="lista"?viewLista(list):tab==="div"?viewDiv(list,listAll):tab==="hist"?viewHist():tab==="avisos"?avSeg()+(avView==="cal"?viewCal():viewAvisos()):tab==="mais"?viewMais():tab==="fixas"?viewFixas():tab==="arq"?viewArq():tab==="pessoas"?viewPessoas():tab==="tema"?viewTema():tab==="orc"?viewOrc():tab==="doar"?viewDoar():tab==="casa"?viewCasaPage():tab==="perfil"?viewPerfil():tab==="log"?viewLog():tab==="msg"?viewMsg():tab==="tut"?viewTut():tab==="gast"?viewGastos():tab==="meta"?viewMeta():tab==="cobr"?viewCobr():tab==="cmp"?viewCmp():tab==="trans"?viewTrans():tab==="viag"?viewViag():tab==="env"?viewEnv():tab==="preco"?viewPreco():tab==="bkp"?viewBkp():tab==="chk"?viewChk():tab==="docs"?viewDocs():tab==="fx"?viewFx():tab==="sal"?viewSal():viewConta());
+  v.innerHTML=(tab==="inicio"?"":'<div class="pt">'+(sub?'<button class="back" data-go="mais" aria-label="Back">‹</button>':'')+'<h2>'+esc(ptitle())+'</h2>'+hq(helpKey())+'</div>')+(tab==="inicio"?viewInicio():tab==="nova"?viewNova():tab==="lista"?viewLista(list):tab==="div"?viewDiv(list,listAll):tab==="hist"?viewHist():tab==="avisos"?avSeg()+(avView==="cal"?viewCal():viewAvisos()):tab==="mais"?viewMais():tab==="fixas"?viewFixas():tab==="arq"?viewArq():tab==="pessoas"?viewPessoas():tab==="tema"?viewTema():tab==="orc"?viewOrc():tab==="doar"?viewDoar():tab==="casa"?viewCasaPage():tab==="perfil"?viewPerfil():tab==="log"?viewLog():tab==="msg"?viewMsg():tab==="tut"?viewTut():tab==="gast"?viewGastos():tab==="meta"?viewMeta():tab==="cobr"?viewCobr():tab==="cmp"?viewCmp():tab==="trans"?viewTrans():tab==="viag"?viewViag():tab==="env"?viewEnv():tab==="preco"?viewPreco():tab==="bkp"?viewBkp():tab==="chk"?viewChk():tab==="docs"?viewDocs():tab==="fx"?viewFx():tab==="sal"?viewSal():tab==="ov"?viewOv():viewConta());
   var each=function(sel,fn){Array.prototype.forEach.call(v.querySelectorAll(sel),fn)};
   each(".bar i",function(e){if(e.hasAttribute("data-bw"))setTimeout(function(){e.style.width=e.getAttribute("data-bw")+"%"},30)});
   each("[data-sc]",function(b){b.onclick=function(){sheetItem(b.getAttribute("data-sc"))}});
@@ -1520,6 +1554,9 @@ function render(){
   each("[data-adl]",function(b){b.onclick=function(){delArq(b.getAttribute("data-adl"))}});
   each("[data-fl]",function(b){b.onclick=function(){lancarFixa(b.getAttribute("data-fl"))}});
   each("[data-fr]",function(b){b.onclick=function(){removeFixa(b.getAttribute("data-fr"))}});
+  each("[data-fxp]",function(b){b.onclick=function(){var id=b.getAttribute("data-fxp"),ids=cfg.pessoas.filter(function(p){return p.ativo!==false}).map(function(p){return p.id}),c2=fxParts?fxParts.slice():ids.slice(),i=c2.indexOf(id);if(i>-1){if(c2.length<=1)return;c2.splice(i,1)}else c2.push(id);fxParts=c2.length===ids.length?null:c2;each("[data-fxp]",function(x){x.className="chip"+(!fxParts||fxParts.indexOf(x.getAttribute("data-fxp"))>-1?" on":"")})}});
+  var fpv=$("fx_pv");if(fpv)fpv.onclick=function(){fxPriv=!fxPriv;fpv.className="chip"+(fxPriv?" on":"");$("fx_sh").style.display=fxPriv?"none":"block"};
+  each("[data-ovavg]",function(b){b.onclick=function(){ovAvg=!ovAvg;render()}});
   var fxa=$("fx_add");if(fxa)fxa.onclick=addFixa;var fvb=$("fx_vb");if(fvb)fvb.onclick=function(){fxVar=!fxVar;fvb.className="chip"+(fxVar?" on":"")};
   each("[data-sh]",function(b){b.onclick=function(){shareAc(b.getAttribute("data-sh"))}});
   each("[data-nmore]",function(b){b.onclick=function(){nlim+=30;render()}});
