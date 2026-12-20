@@ -22,7 +22,7 @@ function br(d){return d?d.split("-").reverse().join("/"):""}
 function mlabel(m){var p=m.split("-");return new Date(+p[0],+p[1]-1,1).toLocaleDateString("en-IE",{month:"long",year:"numeric"})}
 function shift(d){lim=40;var p=mon.split("-"),dt=new Date(+p[0],+p[1]-1+d,1);mon=dt.getFullYear()+"-"+pad(dt.getMonth()+1);all=false;render()}
 function toast(t,act){clearTimeout(toastT);var o=document.querySelector(".toast");if(o)o.remove();var e=document.createElement("div");e.className="toast";var sp=document.createElement("span");sp.textContent=t;e.appendChild(sp);if(act){var b=document.createElement("button");b.textContent="Undo";b.onclick=function(){e.remove();act()};e.appendChild(b)}document.body.appendChild(e);toastT=setTimeout(function(){e.remove()},act?6000:2200)}
-var navLast="",rqT=0;function rq(){if(rqT)return;rqT=setTimeout(function(){rqT=0;render()},40)}
+var navLast="",rqT=0,rqSoft=false;function rq(){if(rqT)return;rqT=setTimeout(function(){rqT=0;rqSoft=true;render()},40)}
 function isC(x){return x.tipo!=="acerto"}
 function involved(x){var s={};
   if(x.tipo==="acerto"){s[gkey(norm(x.de))]=1;s[gkey(norm(x.para))]=1}
@@ -139,7 +139,7 @@ function shrink(file){return new Promise(function(res){
   img.onerror=function(){clearTimeout(tm);URL.revokeObjectURL(u);res(file)};img.src=u})}
 function cleanArq(ref){return ref.collection("partes").get().then(function(sn){return Promise.all(sn.docs.map(function(d){return ref.collection("partes").doc(d.id).delete()}))}).then(function(){return ref.delete()}).catch(function(){})}
 function upArq(){
-  if(ubusy)return;var f=$("u_f").files&&$("u_f").files[0];if(!f){toast("Choose a file");return}
+  if(ubusy)return;var f=fpFiles($("u_f"))[0];if(!f){toast("Choose a file");return}
   var nome=$("u_n").value.trim()||f.name,cat=$("u_c").value,sc=uscope,em=myEmail(),pg=$("u_p");
   ubusy=true;pg.textContent="Preparing…";
   shrink(f).then(function(blob){
@@ -158,12 +158,13 @@ function upArq(){
 function showFile(a,url){var o=document.createElement("div");o.className="ov";var t=a.tipo||"";
   o.innerHTML='<div class="top" style="width:100%;color:#fff;margin-bottom:10px"><b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(a.nome)+'</b><span style="white-space:nowrap"><a class="sm go" style="text-decoration:none;margin-right:8px" download="'+esc(a.nome)+'" href="'+url+'">⬇️ Download</a><button class="sm" id="ov_x" style="color:#fff">✕</button></span></div>'+(/^image\//.test(t)?'<img alt="" src="'+url+'">':t==="application/pdf"?'<iframe src="'+url+'"></iframe>':'<div style="color:#fff;text-align:center">No preview available.<br>Use the Download button.</div>');
   document.body.appendChild(o);o.querySelector("#ov_x").onclick=function(){URL.revokeObjectURL(url);o.remove()}}
-function openArq(id){var a=arqAll().filter(function(x){return x.id===id})[0];if(!a)return;toast("Opening…");
-  db.collection("arquivos").doc(id).collection("partes").get().then(function(sn){
+function arqBlob(id){var a=arqAll().filter(function(x){return x.id===id})[0];if(!a||!db)return Promise.reject(new Error("file not found"));
+  return db.collection("arquivos").doc(id).collection("partes").get().then(function(sn){
     var ps=sn.docs.map(function(d){return d.data()}).sort(function(x,y){return x.i-y.i});if(ps.length<(a.n||1))throw new Error("incomplete file");
     var bin=atob(ps.map(function(p){return p.d}).join("")),arr=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
-    showFile(a,URL.createObjectURL(new Blob([arr],{type:a.tipo||"application/octet-stream"})));
-  }).catch(function(e){msg="Couldn't open the file: "+(e&&e.message||e);render()})}
+    return new Blob([arr],{type:a.tipo||"application/octet-stream"})})}
+function openArq(id){var a=arqAll().filter(function(x){return x.id===id})[0];if(!a)return;toast("Opening…");
+  arqBlob(id).then(function(b){showFile(a,URL.createObjectURL(b))}).catch(function(e){msg="Couldn't open the file: "+(e&&e.message||e);render()})}
 function togShare(id,em){var a=arqAll().filter(function(x){return x.id===id})[0];if(!a||a.dono!==myEmail())return;
   var v=(a.ver||[]).slice(),i=v.indexOf(em);if(i>-1)v.splice(i,1);else v.push(em);if(v.indexOf(a.dono)<0)v.unshift(a.dono);
   logAct("arquivo_compartilhado","personal document → "+(v.length-1)+" people");
@@ -177,7 +178,7 @@ function viewArq(){
   all2.forEach(function(a){if(a.escopo==="casa")cnt.casa++;else if(a.dono===em)cnt.meus++;else cnt.comigo++});
   var h='<div class="chips" style="margin-bottom:12px">'+[["all","📚 All"],["casa","🏠 Household"],["meus","🔒 Mine"],["comigo","🤝 Shared with me"]].map(function(t){return '<button class="chip'+(arqTab===t[0]?" on":"")+'" data-at="'+t[0]+'">'+t[1]+' ('+cnt[t[0]]+')</button>'}).join("")+'</div>';
   var upO=tgOpen.up===undefined?!all2.length:!!tgOpen.up;h+='<button type="button" class="tgh'+(upO?' open':'')+'" data-tg="up" aria-expanded="'+upO+'"><span class="mi-i">⬆️</span><span class="tt"><b>Upload a file</b><small>Documents, receipts, photos · up to 6 MB</small></span><span class="chev">›</span></button>';
-  h+='<div class="tgb'+(upO?' open':'')+'"'+(upO?'':' inert')+'><div><div class="tgi"><div class="card"><input type="file" id="u_f"><label>Name (optional)</label><input id="u_n" placeholder="e.g. Tenancy agreement"><label>Type</label><select id="u_c">'+FCATS.map(function(c){return '<option value="'+c[0]+'">'+c[1]+'</option>'}).join("")+'</select><label>Who can see it'+hq("arqvis")+'</label><div class="chips"><button class="chip'+(uscope==="casa"?" on":"")+'" data-us="casa">🏠 Household (everyone)</button><button class="chip'+(uscope==="priv"?" on":"")+'" data-us="priv">🔒 Only me / choose</button></div>'+
+  h+='<div class="tgb'+(upO?' open':'')+'"'+(upO?'':' inert')+'><div><div class="tgi"><div class="card">'+fpick("u_f")+'<label>Name (optional)</label><input id="u_n" placeholder="e.g. Tenancy agreement"><label>Type</label><select id="u_c">'+FCATS.map(function(c){return '<option value="'+c[0]+'">'+c[1]+'</option>'}).join("")+'</select><label>Who can see it'+hq("arqvis")+'</label><div class="chips"><button class="chip'+(uscope==="casa"?" on":"")+'" data-us="casa">🏠 Household (everyone)</button><button class="chip'+(uscope==="priv"?" on":"")+'" data-us="priv">🔒 Only me / choose</button></div>'+
    '<div id="u_sh" style="display:'+(uscope==="priv"?"block":"none")+'"><div class="mut" style="margin-top:8px">Also share with:</div><div class="chips" style="margin-top:6px">'+(tg.length?tg.map(function(t){return '<button class="chip'+(ushare.indexOf(t.email)>-1?" on":"")+'" data-ush="'+esc(t.email)+'">'+esc(t.nome)+'</button>'}).join(""):'<span class="mut">Nobody else is in this house yet.</span>')+'</div></div>'+
    '<div class="mut" id="u_p" style="margin-top:8px"></div><button class="btn" id="u_s">Upload</button><div class="mut" style="margin-top:8px">Up to 6 MB per file. Photos are shrunk automatically.</div></div></div></div></div>';
   var list=all2.filter(function(a){return arqTab==="all"?true:arqTab==="casa"?a.escopo==="casa":arqTab==="meus"?(a.escopo!=="casa"&&a.dono===em):(a.escopo!=="casa"&&a.dono!==em)}).sort(function(a,b){return (b.criado||0)-(a.criado||0)});
@@ -270,7 +271,7 @@ function viewNova(){
   '<label style="margin-top:6px">Who paid'+hq("paid")+'</label><div class="who">'+wb+'</div>'+(gs.length>1?'<div class="chips" style="margin-top:8px"><button type="button" class="chip'+(allOn?" on":"")+'" id="w_all">Everyone paid (already split)</button></div>':'')+'<div class="mut hint">Tap more than one person if the bill was already split when you paid. '+hq("allpaid")+'</div><div id="pay_box">'+payBoxHtml()+'</div>'+(ed?'':ptHtml+'<div class="chips" style="margin-top:10px"><button type="button" class="chip'+(sopen?" on":"")+'" id="sp_t">🧾 Split by item</button></div><div id="sp_box">'+splitHtml()+'</div>')+
   '<label>Category'+hq("cat")+'</label><button class="selrow" id="cat_pick" type="button">'+catRow()+'</button>'+
   '<label>Place'+hq("place")+'</label><input id="f_l" list="dl" placeholder="e.g. Lidl, Tesco, Electric Ireland" value="'+(ed?esc(ed.local||""):pre?esc(pre.local):"")+'"><datalist id="dl">'+dl+'</datalist><div class="chips" style="margin-top:6px">'+sb+'</div>'+
-  '<label>What was bought'+hq("items")+'</label><textarea id="f_i" rows="3" placeholder="Meat, rice, vegetables">'+(ed?esc(ed.itens||""):pre?esc(pre.itens):"")+'</textarea>'+'<label>Date'+hq("date")+'</label><input id="f_d" type="date" value="'+(ed?esc(ed.data||today()):today())+'">'+'<label>Trip or event (optional)</label><input id="f_t" list="vl" maxlength="40" placeholder="e.g. Dublin weekend" value="'+esc(ed?(ed.viag||""):(preViag||""))+'"><datalist id="vl">'+vgNames().map(function(n){return '<option value="'+esc(n)+'">'}).join("")+'</datalist>'+(db&&user&&!ed?'<label>Receipt (optional)</label><input type="file" id="f_r" accept="image/*,application/pdf">':'')+
+  '<label>What was bought'+hq("items")+'</label><textarea id="f_i" rows="3" placeholder="Meat, rice, vegetables">'+(ed?esc(ed.itens||""):pre?esc(pre.itens):"")+'</textarea>'+'<label>Date'+hq("date")+'</label><input id="f_d" type="date" value="'+(ed?esc(ed.data||today()):today())+'">'+'<label>Trip or event (optional)</label><input id="f_t" list="vl" maxlength="40" placeholder="e.g. Dublin weekend" value="'+esc(ed?(ed.viag||""):(preViag||""))+'"><datalist id="vl">'+vgNames().map(function(n){return '<option value="'+esc(n)+'">'}).join("")+'</datalist>'+(db&&user&&!ed?'<label>Receipt (optional)</label>'+fpick("f_r",false,"rcp")+'':'')+
   '<div class="owe" id="prev">Enter the amount to see the split.</div>'+
   '<button class="btn" id="f_s">'+(ed?"Save changes":"Save")+'</button></div>'+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
@@ -287,10 +288,25 @@ function repeatItem(id){var x=items.filter(function(i){return i.id===id})[0];if(
   parts=ids.length&&ids.length<act.length?ids:null;
   pre={local:x.local||"",itens:x.itens||"",valor:x.valor};editId="";tab="nova";msg="";render();window.scrollTo(0,0)}
 function emailsFor(x){var s=involved(x),out=[myEmail()];(acesso.vinculos||[]).forEach(function(v){if(s[gkey(v.pid)]&&out.indexOf(v.email)<0)out.push(v.email)});return out}
+var FP_DOCS="application/*,text/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.rtf,.txt,.csv,.eml,.msg,.zip,.pkpass";
+function fpAcc(k,m){if(k==="cam"||k==="img")return "image/*";if(m==="rcp")return k==="doc"?"application/pdf,.pdf":"image/*,application/pdf";return k==="doc"?FP_DOCS:""}
+function fpBtns(m){return '<button type="button" data-fk="cam"><span>📷</span>Camera</button><button type="button" data-fk="img"><span>🖼️</span>Photos</button><button type="button" data-fk="doc"><span>📄</span>'+(m==="rcp"?"PDF":"Files")+'</button><button type="button" data-fk="any"><span>📁</span>Choose '+(m==="rcp"?"a file":"files")+'</button>'}
+function fpick(id,multi,m){return '<input type="file" id="'+id+'" hidden'+(multi?' multiple':'')+'><div class="fsrc" data-fp="'+id+'" data-m="'+(m||"")+'">'+fpBtns(m)+'</div><div class="fsel" data-fs="'+id+'"></div>'}
+function fpFiles(el){return el?(el._fp||Array.prototype.slice.call(el.files||[])):[]}
+function fpOpen(k,multi,m,cb){Array.prototype.forEach.call(document.querySelectorAll(".fptmp"),function(e){e.remove()});
+  var i=document.createElement("input");i.type="file";i.className="fptmp";i.style.display="none";var a=fpAcc(k,m);if(a)i.accept=a;if(k==="cam")i.setAttribute("capture","environment");else if(multi)i.multiple=true;
+  i.onchange=function(){var l=Array.prototype.slice.call(i.files||[]);i.remove();if(l.length)cb(l)};document.body.appendChild(i);i.click()}
+function fpShow(id){var w=document.querySelector('[data-fs="'+id+'"]'),h=document.getElementById(id);if(!w||!h)return;var l=fpFiles(h);
+  w.innerHTML=l.map(function(f,i){return '<div class="fchip"><span>'+(/^image\//.test(f.type)?"🖼️":"📄")+'</span><b>'+esc(f.name)+'</b><small>'+fmtSize(f.size)+'</small><button type="button" data-fx="'+i+'" aria-label="Remove">✕</button></div>'}).join("")}
+function fpAdd(id,l){var h=document.getElementById(id);if(!h)return;h._fp=h.multiple?fpFiles(h).concat(l):l.slice(0,1);fpShow(id)}
+function fpMenu(m,multi,cb){Array.prototype.forEach.call(document.querySelectorAll(".fpop"),function(e){e.remove()});var d=document.createElement("div");d.className="fpop";
+  d.innerHTML='<div class="fpop-b"><div class="hd">Add from…</div><div class="fsrc">'+fpBtns(m)+'</div><button type="button" class="sm" data-fc="1">Cancel</button></div>';document.body.appendChild(d);
+  d.onclick=function(e){var b=e.target.closest("[data-fk]");if(b){d.remove();fpOpen(b.getAttribute("data-fk"),multi,m,cb)}else if(e.target===d||e.target.closest("[data-fc]"))d.remove()}}
+document.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest)return;
+  var x=t.closest("[data-fx]");if(x){var w=x.closest("[data-fs]"),h=w&&document.getElementById(w.getAttribute("data-fs"));if(h){e.preventDefault();var l=fpFiles(h).slice();l.splice(+x.getAttribute("data-fx"),1);h._fp=l;fpShow(h.id)}return}
+  var b=t.closest(".fsrc[data-fp] [data-fk]");if(!b)return;e.preventDefault();var w2=b.closest(".fsrc"),id=w2.getAttribute("data-fp"),h2=document.getElementById(id);if(h2)fpOpen(b.getAttribute("data-fk"),h2.multiple,w2.getAttribute("data-m")||"",function(l){fpAdd(id,l)})});
 function pickReceipt(id){var x=itemsAll.filter(function(i){return i.id===id})[0];if(!x||!db)return;
-  var inp=document.createElement("input");inp.type="file";inp.accept="image/*,application/pdf";
-  inp.onchange=function(){var f=inp.files&&inp.files[0];if(f)uploadReceipt(id,f,x)};
-  inp.click()}
+  fpMenu("rcp",false,function(l){if(l[0])uploadReceipt(id,l[0],x)})}
 function uploadReceipt(id,f,x){toast("Uploading receipt…");
     shrink(f).then(function(blob){if(blob.size>6*1048576)throw new Error("File too large (6 MB maximum).");
       var tipo=blob.type||f.type||"application/octet-stream";
@@ -852,6 +868,10 @@ function sheetQa(i){var cur=qaKeys(),c=qaOpt(cur[i]);
     Array.prototype.forEach.call(o.querySelectorAll("[data-qp]"),function(b){b.onclick=function(){var k=b.getAttribute("data-qp"),a=qaKeys().slice(),j=a.indexOf(k);if(j===i){closeSheet();return}if(j>-1)a[j]=a[i];a[i]=k;qaSave(a)}});
     o.querySelector('[data-x="rs"]').onclick=function(){qaSave(QA_DEF.slice())};
     o.querySelector('[data-x="cx"]').onclick=closeSheet})}
+function sheetQaAll(){var cur=qaKeys();
+  openSheet('<div class="sh-h"><span class="ci xl" style="--c:var(--ac)">⭐</span><div><div class="mut">Home screen</div><div class="hd" style="font-size:17px">Your shortcuts</div></div></div><div class="mut" style="margin:-4px 2px 10px">Choose the 6 pages that show up as shortcuts on your home screen (and in the side menu on a computer).</div><div class="lst">'+cur.map(function(k,i){var o=qaOpt(k);return '<button class="mrow" data-qs="'+i+'"><span class="mi-i">'+o[1]+'</span><span class="mi-t"><b>'+o[2]+'</b><small>Shortcut '+(i+1)+' · tap to change</small></span><span class="chev">›</span></button>'}).join("")+'</div><div class="row" style="margin-top:10px"><button class="sm" data-x="rs">↺ Reset to default</button><button class="sm" data-x="cx">Close</button></div>',function(o){
+    Array.prototype.forEach.call(o.querySelectorAll("[data-qs]"),function(b){b.onclick=function(){sheetQa(+b.getAttribute("data-qs"))}});
+    o.querySelector('[data-x="rs"]').onclick=function(){qaSave(QA_DEF.slice())};o.querySelector('[data-x="cx"]').onclick=closeSheet})}
 function bindQa(v){var w=v.querySelector("#qa6");if(!w)return;var t=0,sx=0,sy=0,cancel=function(){if(t){clearTimeout(t);t=0}};
   w.addEventListener("pointerdown",function(e){var b=e.target.closest("[data-qi]");if(!b)return;sx=e.clientX;sy=e.clientY;cancel();t=setTimeout(function(){t=0;qaLp=true;setTimeout(function(){qaLp=false},800);try{if(navigator.vibrate)navigator.vibrate(15)}catch(x){}sheetQa(+b.getAttribute("data-qi"))},480)});
   w.addEventListener("pointermove",function(e){if(t&&(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10))cancel()});
@@ -934,7 +954,7 @@ function viewPais(){
   s.vis.forEach(function(v){(v.ci||[]).forEach(function(c){cities[c.toLowerCase()]=1})});
   var nc=Object.keys(cities).length;
   var h='<div class="hero"><div class="mut">🌍 Countries visited'+hq("pais")+'</div><div class="big2">'+n+(n===1?" country":" countries")+'</div><div class="mut">'+pc+'% of the world · '+s.vis.length+(s.vis.length===1?" trip":" trips")+(nc?" · "+nc+(nc===1?" city":" cities"):"")+'</div><div class="bar" style="margin-top:10px"><i style="width:0;background:var(--hx)" data-bw="'+pc+'"></i></div>'+tripStats(s)+'</div>';
-  h+='<div class="card" style="padding:8px 8px 6px">'+mapSvg(cs,s.wish||[],s.org)+'<div class="mut" style="text-align:center;font-size:11px">Tap a flag on the map to open the country</div></div>';
+  h+='<div class="card" style="padding:8px 8px 6px">'+mapSvg(cs,s.wish||[],s.org)+'<div class="row" style="align-items:center;justify-content:space-between;margin:4px 4px 2px"><span class="mut" style="font-size:11px">Tap a flag on the map to open the country</span><button type="button" class="sm go" data-shr="m">📤 Share</button></div></div>';
   var og=s.org;
   h+='<div class="lst" style="margin-bottom:12px"><div class="rw clk" data-vo="1"><div class="rw-m"><span class="ci" style="--c:var(--ac2)">'+(og?flag(og.c):"🏠")+'</span><div class="rw-t"><div class="mut">🏠 Where I was born</div><div class="hd">'+(og?esc((og.ci?og.ci+", ":"")+ctName(og.c)):"Set your home country")+'</div></div><span class="chev">›</span></div></div></div>';
   h+='<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:4px 0 14px">'+cs.map(function(c){var k=g[c].length;return '<button type="button" data-vc="'+c+'" style="position:relative;border:1px solid var(--bd);background:var(--card);border-radius:16px;padding:10px 4px 8px;color:var(--tx);font:inherit;cursor:pointer;box-shadow:var(--sh)"><span style="display:block;font-size:34px;line-height:1.1">'+flag(c)+'</span><small style="display:block;margin-top:4px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(ctName(c))+'</small>'+(k>1?'<i class="bdg2" style="position:absolute;top:-6px;right:-4px">×'+k+'</i>':'')+'</button>'}).join("")+'<button type="button" data-vadd="1" style="border:2px dashed var(--bd);background:transparent;border-radius:16px;color:var(--ac);font:inherit;font-weight:700;cursor:pointer;min-height:76px"><span style="display:block;font-size:28px;line-height:1.1">＋</span><small>Add</small></button></div>';
@@ -952,7 +972,8 @@ function mapSvg(vis,wish,org){
   var wd=wish.filter(function(c){return ccPos(c)&&vis.indexOf(c)<0}).map(function(c){var q=ccPos(c);return '<circle cx="'+X(q[0])+'" cy="'+Y(q[1])+'" r="2.6" style="fill:none;stroke:var(--ac2);stroke-width:.9;stroke-dasharray:1.6 1.2"/>'}).join("");
   var vd=vis.filter(ccPos).map(function(c){var q=ccPos(c),x=X(q[0]),y=Y(q[1]);return '<g data-vc="'+c+'" style="cursor:pointer"><circle cx="'+x+'" cy="'+y+'" r="7" style="fill:transparent"/><circle cx="'+x+'" cy="'+y+'" r="2.4" style="fill:var(--ac);stroke:#fff;stroke-width:.8"/><text x="'+x+'" y="'+(+y-3.6).toFixed(1)+'" font-size="8" text-anchor="middle">'+flag(c)+'</text></g>'}).join("");
   var od=org&&ccPos(org.c)?(function(){var q=ccPos(org.c),x=X(q[0]),y=Y(q[1]);return '<g data-vo="1" style="cursor:pointer"><circle cx="'+x+'" cy="'+y+'" r="7" style="fill:transparent"/><circle cx="'+x+'" cy="'+y+'" r="3.4" style="fill:none;stroke:var(--ac2);stroke-width:1.2"/><text x="'+x+'" y="'+(+y+8.2).toFixed(1)+'" font-size="7" text-anchor="middle">🏠</text></g>'})():"";
-  return '<svg viewBox="0 6 360 146" style="width:100%;height:auto;display:block" role="img" aria-label="World map of the countries you visited">'+land+wd+od+vd+'</svg>'}
+  var arc="";if(org&&ccPos(org.c)&&org.c!=="IE"){var a=ccPos(org.c),b=ccPos("IE"),x1=+X(a[0]),y1=+Y(a[1]),x2=+X(b[0]),y2=+Y(b[1]),mx=(x1+x2)/2,my=Math.max(8,(y1+y2)/2-Math.abs(x2-x1)*.22-6);arc='<path d="M'+x1+' '+y1+' Q'+mx.toFixed(1)+' '+my.toFixed(1)+' '+x2+' '+y2+'" style="fill:none;stroke:var(--ac2);stroke-width:1;stroke-dasharray:2.4 2;opacity:.9"/>'+(vis.indexOf("IE")<0?'<circle cx="'+x2+'" cy="'+y2+'" r="2.2" style="fill:var(--ac2);stroke:#fff;stroke-width:.7"/>':'')}
+  return '<svg viewBox="0 6 360 146" style="width:100%;height:auto;display:block" role="img" aria-label="World map of the countries you visited">'+land+wd+arc+od+vd+'</svg>'}
 function sheetOrigin(){
   var s=ieGet(),og=s.org;
   openSheet('<div class="sh-h"><span class="ci xl" style="--c:var(--ac2)">🏠</span><div><div class="hd" style="font-size:17px">Where I was born</div></div></div><label style="margin-top:0">Country</label>'+ctPick("og_c",og?og.c:"")+'<label>City (optional)</label><input id="og_t" maxlength="40" placeholder="e.g. São Paulo" value="'+esc(og?og.ci||"":"")+'"><button class="btn" data-x="sv">Save</button><div class="row" style="margin-top:8px"><button class="sm" data-x="cx">Cancel</button>'+(og?'<button class="sm" data-x="dl">Remove</button>':'')+'</div>',function(o){
@@ -987,6 +1008,8 @@ function viewTravel(){
   var sec=function(ic,t,go,body,extra){return '<div class="tsec"><div class="sh"><b>'+ic+' '+t+'</b>'+(go?'<button class="lnk" data-go="'+go+'">See all \u203a</button>':'')+(extra||'')+'</div>'+body+'</div>'};
   var h='<div class="hero"><div class="mut">\u2708\ufe0f Travel'+hq("travel")+'</div>'+(nx?'<div class="big2">'+(nx.c?flag(nx.c)+' ':'')+esc(nx.n)+'</div><div class="mut">'+trpDates(nx)+' \u00b7 '+trpWhen(nx)+'</div>':'<div class="big2">Where to next?</div><div class="mut">Plan a trip, keep your photos and the food you loved.</div>')
     +'<div class="tsts">'+st(cs.length," country"," countries")+st(s.vis.length," trip done"," trips done")+st(pl.length," place"," places")+st(phs.length," photo"," photos")+st(ft.length," dish tried"," dishes tried")+'</div></div>';
+  var og=s.org;
+  h+='<div class="card tmap">'+mapSvg(cs,wl,og)+'<div class="tmapf"><button type="button" class="tfrom" data-vo="1"><span class="tfi">'+(og?flag(og.c):"🏠")+'</span><span class="tft"><small>'+(og?"I'm from":"Where are you from?")+'</small><b>'+(og?esc((og.ci?og.ci+", ":"")+ctName(og.c)):"Tap to set your home country")+'</b></span></button><button type="button" class="sm go" data-shr="m">📤 Share</button></div></div>';
   h+='<div class="qa tqa"><button type="button" data-tadd="1"><span>🗓\ufe0f</span>Plan trip</button><button type="button" data-vadd="1"><span>🌍</span>Been there</button><button type="button" data-padd="1"><span>📍</span>New place</button><button type="button" data-go="food"><span>🍜</span>Food</button></div>';
   h+='<div class="tgrid"><div class="tcol">';
   h+=sec("🧳","Planned trips","trp",up.length?'<div class="lst">'+up.slice(0,3).map(trpRow).join("")+'</div>'+(up.length>3?'<div class="mut tmore">+ '+(up.length-3)+' more</div>':''):'<div class="card empty tem">No trips planned yet.<div style="margin-top:8px"><button class="sm go" data-tadd="1">\uff0b Plan a trip</button></div></div>');
@@ -1011,7 +1034,7 @@ function bkKind(b){for(var i=0;i<BKT.length;i++)if(BKT[i][0]===b.k)return BKT[i]
 function bkHtml(t){var bk=t.bk||[],body='',sm=[];
   BKT.forEach(function(g){var l=[];bk.forEach(function(b,i){if(bkKind(b)===g)l.push('<div class="rw"><div class="rw-m"><span class="ci" style="--c:var(--ac2)">'+g[1]+'</span><div class="rw-t clk" data-bo="'+esc(b.fid)+'"><div class="hd" style="word-break:break-word">'+esc(b.n)+'</div><div class="mut">'+fmtSize(b.sz||0)+' · tap to open</div></div><button class="ib" data-bx="'+i+'" aria-label="Remove">✕</button></div></div>')});
     if(l.length){sm.push(g[1]+" "+l.length);body+='<div class="mut" style="margin:8px 4px 4px">'+g[2]+' ('+l.length+')</div><div class="lst">'+l.join("")+'</div>'}});
-  body+=db&&user?'<div class="card"><label style="margin-top:0">What are you importing?</label><select id="bk_t">'+BKT.map(function(g){return '<option value="'+g[0]+'">'+g[1]+' '+g[2]+'</option>'}).join("")+'</select><input type="file" id="bk_f" multiple style="margin-top:10px"><div class="mut" id="bk_p" style="margin-top:6px">'+(bkBusy?"Importing…":"You can pick several files at once. Up to 6 MB each.")+'</div><button class="btn" data-x="bk">⬆️ Import</button></div>':'<div class="mut">Importing needs a connection to Firebase.</div>';
+  body+=db&&user?'<div class="card"><label style="margin-top:0">What are you importing?</label><select id="bk_t">'+BKT.map(function(g){return '<option value="'+g[0]+'">'+g[1]+' '+g[2]+'</option>'}).join("")+'</select>'+fpick("tb_f",true)+'<div class="mut" id="bk_p" style="margin-top:6px">'+(bkBusy?"Importing…":"You can pick several files at once. Up to 6 MB each.")+'</div><button class="btn" data-x="bk">⬆️ Import</button></div>':'<div class="mut">Importing needs a connection to Firebase.</div>';
   return tgSec("tbk","📎","Bookings &amp; documents",bk.length?sm.join(" · "):"Tickets, hotel reservations, insurance…",body,"ts")}
 function bkBind(o,id){
   Array.prototype.forEach.call(o.querySelectorAll("[data-bo]"),function(b){b.onclick=function(){openArq(b.getAttribute("data-bo"))}});
@@ -1019,11 +1042,11 @@ function bkBind(o,id){
     cleanArq(db.collection("arquivos").doc(x.fid)).then(function(){var t2=getTrp(id);if(t2){t2.bk=(t2.bk||[]).filter(function(y){return y.fid!==x.fid});ieSave()}toast("Removed");sheetTrip(id)})}});
   var bb=o.querySelector('[data-x="bk"]');if(bb)bb.onclick=function(){
     if(bkBusy){toast("Still importing…");return}
-    var fl=Array.prototype.slice.call(o.querySelector("#bk_f").files||[]),k=o.querySelector("#bk_t").value,pg=o.querySelector("#bk_p");if(!fl.length){toast("Choose at least one file");return}
+    var fl=fpFiles(o.querySelector("#tb_f")),k=o.querySelector("#bk_t").value,pg=o.querySelector("#bk_p");if(!fl.length){toast("Choose at least one file");return}
     bkBusy=true;var i=0,ok=0,fail=[];
     var next=function(){if(i>=fl.length)return Promise.resolve();var f=fl[i++];pg.textContent="Importing "+i+" of "+fl.length+"…";
       return upBk(f).then(function(r){var t=getTrp(id);if(!t)return cleanArq(db.collection("arquivos").doc(r.fid));t.bk=(t.bk||[]).concat([{k:k,fid:r.fid,n:r.n,sz:r.sz}]);ieSave();ok++}).catch(function(e){fail.push((e&&e.message)||f.name)}).then(next)};
-    next().then(function(){bkBusy=false;tgOpen.tbk=true;uiSave();toast(fail.length?(ok?ok+" imported, ":"")+fail.length+" failed: "+fail[0]:ok+(ok===1?" file imported ✅":" files imported ✅"));if(document.querySelector(".sov #bk_f"))sheetTrip(id)})}}
+    next().then(function(){bkBusy=false;tgOpen.tbk=true;uiSave();toast(fail.length?(ok?ok+" imported, ":"")+fail.length+" failed: "+fail[0]:ok+(ok===1?" file imported ✅":" files imported ✅"));if(document.querySelector(".sov #tb_f"))sheetTrip(id)})}}
 function sheetTrip(id){
   var t=getTrp(id);if(!t)return;var sp=trpSpent(t),ck=t.ck||[],left=t.b-sp,pc=t.b>0?Math.min(100,Math.round(sp/t.b*100)):0;
   var h='<div class="sh-h"><span class="ci xl" style="--c:var(--ac2)">'+(t.c?flag(t.c):"✈️")+'</span><div><div class="mut">'+(t.c?esc(ctName(t.c))+" · ":"")+trpDates(t)+'</div><div class="hd" style="font-size:17px">'+esc(t.n)+'</div></div></div>';
@@ -1056,8 +1079,8 @@ function sheetTripForm(id){
       ieSave();closeSheet();toast("Trip saved ✅");render();sheetTrip(tid)}})}
 function sheetPaisDet(c){
   var l=visSort(ieGet().vis.filter(function(v){return v.c===c}));if(!l.length)return;
-  var h='<div class="sh-h"><span class="ci xl" style="--c:var(--ac)">'+flag(c)+'</span><div><div class="mut">'+l.length+(l.length===1?" trip":" trips")+'</div><div class="hd" style="font-size:17px">'+esc(ctName(c))+'</div></div></div><div class="lst">'+l.map(function(v){return '<button class="mrow" data-sv="'+esc(v.id)+'"><span class="mi-t"><b>'+visSub(v)+'</b></span><span class="chev">›</span></button>'}).join("")+'</div><button class="btn" data-x="ad">＋ Add another visit</button>';
-  openSheet(h,function(o){o.querySelector('[data-x="ad"]').onclick=function(){sheetVisit("",c)};Array.prototype.forEach.call(o.querySelectorAll("[data-sv]"),function(b){b.onclick=function(){sheetVisit(b.getAttribute("data-sv"),"")}})})}
+  var h='<div class="sh-h"><span class="ci xl" style="--c:var(--ac)">'+flag(c)+'</span><div><div class="mut">'+l.length+(l.length===1?" trip":" trips")+'</div><div class="hd" style="font-size:17px">'+esc(ctName(c))+'</div></div></div><div class="lst">'+l.map(function(v){return '<button class="mrow" data-sv="'+esc(v.id)+'"><span class="mi-t"><b>'+visSub(v)+'</b></span><span class="chev">›</span></button>'}).join("")+'</div><button class="btn" data-x="ad">＋ Add another visit</button><div class="row" style="margin-top:8px"><button class="sm go" data-x="shr">📤 Share this country</button></div>';
+  openSheet(h,function(o){o.querySelector('[data-x="ad"]').onclick=function(){sheetVisit("",c)};o.querySelector('[data-x="shr"]').onclick=function(){sheetShare("c",c)};Array.prototype.forEach.call(o.querySelectorAll("[data-sv]"),function(b){b.onclick=function(){sheetVisit(b.getAttribute("data-sv"),"")}})})}
 function sheetVisit(id,c0,d0){
   var s=ieGet(),v=id?s.vis.filter(function(x){return x.id===id})[0]:null;if(id&&!v)return;
   var cs=v?(v.ci||[]).slice():[],cc=v?v.c:(c0||"");
@@ -1092,7 +1115,6 @@ function ctBind(root){if(!root||!root.querySelectorAll)return;Array.prototype.fo
   q.oninput=function(){if(!q.value.trim())hid.value="";paint(q.value)};
   q.onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();var m=ctMatch(q.value);if(q.value.trim()&&m.length){hid.value=m[0];q.value=lab();l.style.display="none"}}};
   q.onblur=function(){setTimeout(function(){l.style.display="none";q.value=lab()},180)}})}
-function ctOpts(cc,blank){return '<option value="">'+blank+'</option>'+ctSorted().map(function(c){return '<option value="'+c+'"'+(c===cc?" selected":"")+'>'+flag(c)+' '+esc(ctName(c))+'</option>'}).join("")}
 function sheetWishAdd(){
   openSheet('<div class="sh-h"><span class="ci xl" style="--c:var(--ac)">✈️</span><div><div class="hd" style="font-size:17px">Want to visit</div></div></div><label style="margin-top:0">Country</label>'+ctPick("ww_c","")+'<button class="btn" data-x="sv">Add to wishlist</button>',function(o){
     o.querySelector('[data-x="sv"]').onclick=function(){var c=o.querySelector("#ww_c").value;if(!c){toast("Choose a country");return}var s=ieGet();s.wish=s.wish||[];if(s.wish.indexOf(c)<0)s.wish.push(c);ieSave();closeSheet();toast(flag(c)+" added ✅");render()}})}
@@ -1124,13 +1146,13 @@ function sheetPlc(id){
   var h='<div class="sh-h"><span class="ci xl" style="--c:var(--ac)">'+(p.c?flag(p.c):"📍")+'</span><div><div class="mut">'+(p.c?esc(ctName(p.c)):"Place")+(p.d?" · "+br(p.d):"")+'</div><div class="hd" style="font-size:17px">'+esc(p.n)+'</div></div></div>';
   if(p.nt)h+='<div class="card" style="padding:12px 14px"><div class="nt">'+esc(p.nt)+'</div></div>';
   h+=ph.length?'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px">'+ph.map(function(a){return phTile(a,'<button type="button" data-pd="'+esc(a)+'" aria-label="Remove photo" style="position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;cursor:pointer;line-height:1;padding:0">✕</button>')}).join("")+'</div>':'<div class="mut" style="margin-bottom:12px">No photos yet.</div>';
-  h+=(db&&user?'<button class="btn" data-x="up" style="margin-top:0">📷 Add photos</button>':'<div class="mut">Photos need a connection to Firebase.</div>')+'<div class="row" style="margin-top:8px"><button class="sm" data-x="ed">✏️ Edit</button><button class="sm" data-x="dl">Delete place</button></div>';
+  h+=(db&&user?'<button class="btn" data-x="up" style="margin-top:0">📷 Add photos</button>':'<div class="mut">Photos need a connection to Firebase.</div>')+'<div class="row" style="margin-top:8px"><button class="sm go" data-x="shr">📤 Share</button><button class="sm" data-x="ed">✏️ Edit</button><button class="sm" data-x="dl">Delete place</button></div>';
   openSheet(h,function(o){
     var q=function(s,f){Array.prototype.forEach.call(o.querySelectorAll(s),f)};
     q("[data-ph]",function(b){b.onclick=function(){openArq(b.getAttribute("data-ph"))}});
     q("[data-pd]",function(b){b.onclick=function(e){e.stopPropagation();var a=b.getAttribute("data-pd");if(!confirm("Remove this photo?"))return;delPhotos([a]).then(function(){var z=getPlc(id);if(z){z.ph=(z.ph||[]).filter(function(x){return x!==a});ieSave()}toast("Photo removed");render();sheetPlc(id)})}});
     var up=o.querySelector('[data-x="up"]');if(up)up.onclick=function(){pickPhotos(id)};
-    o.querySelector('[data-x="ed"]').onclick=function(){sheetPlcForm(id)};
+    o.querySelector('[data-x="ed"]').onclick=function(){sheetPlcForm(id)};o.querySelector('[data-x="shr"]').onclick=function(){sheetShare("p",id)};
     o.querySelector('[data-x="dl"]').onclick=function(){if(!confirm("Delete \""+p.n+"\" and its "+ph.length+(ph.length===1?" photo":" photos")+"?"))return;delPhotos(ph).then(function(){var s=ieGet();s.plc=s.plc.filter(function(x){return x.id!==id});ieSave();closeSheet();toast("Place deleted");render()})}})}
 function sheetPlcForm(id){
   var p=id?getPlc(id):null;if(id&&!p)return;
@@ -1166,12 +1188,98 @@ function viewFood(){
   return h+'<div class="lst">'+l.map(function(f){var tr=f.st==="t";return '<div class="rw"><div class="rw-m"><span class="ci" style="--c:var(--ac2)">'+(f.c?flag(f.c):"🍽️")+'</span><div class="rw-t"><div class="hd">'+esc(f.n)+'</div><div class="mut">'+(tr?'<span style="color:var(--ac2)">'+stars(f.r||0)+'</span>'+(f.c?' · ':''):'')+(f.c?esc(ctName(f.c)):(tr?'':'Any country'))+(tr&&f.nt?' · '+esc(f.nt):'')+'</div></div>'+(tr?'<button class="sm" data-ft="'+esc(f.id)+'">Edit</button>':'<button class="sm go" data-ft="'+esc(f.id)+'">I tried it</button>')+'<button class="ib" data-fdx="'+esc(f.id)+'" aria-label="Remove">✕</button></div></div>'}).join("")+'</div>'}
 function sheetFood(id){
   var s=ieGet(),f=s.food.filter(function(x){return x.id===id})[0];if(!f)return;var r=f.r||0;
-  var h='<div class="sh-h"><span class="ci xl" style="--c:var(--ac2)">'+(f.c?flag(f.c):"🍽️")+'</span><div><div class="mut">'+(f.st==="t"?"Tried":"Want to try")+(f.c?" · "+esc(ctName(f.c)):"")+'</div><div class="hd" style="font-size:17px">'+esc(f.n)+'</div></div></div><label style="margin-top:0">How was it?</label><div class="chips" id="fs_r"></div><label>Note (optional)</label><textarea id="fs_n" rows="2" maxlength="120" style="width:100%" placeholder="Where, with whom, what you thought">'+esc(f.nt||"")+'</textarea><button class="btn" data-x="sv">'+(f.st==="t"?"Save":"✓ Mark as tried")+'</button><div class="row" style="margin-top:8px">'+(f.st==="t"?'<button class="sm" data-x="bk">↺ Back to my list</button>':'')+'<button class="sm" data-x="cx">Cancel</button></div>';
+  var h='<div class="sh-h"><span class="ci xl" style="--c:var(--ac2)">'+(f.c?flag(f.c):"🍽️")+'</span><div><div class="mut">'+(f.st==="t"?"Tried":"Want to try")+(f.c?" · "+esc(ctName(f.c)):"")+'</div><div class="hd" style="font-size:17px">'+esc(f.n)+'</div></div></div><label style="margin-top:0">How was it?</label><div class="chips" id="fs_r"></div><label>Note (optional)</label><textarea id="fs_n" rows="2" maxlength="120" style="width:100%" placeholder="Where, with whom, what you thought">'+esc(f.nt||"")+'</textarea><button class="btn" data-x="sv">'+(f.st==="t"?"Save":"✓ Mark as tried")+'</button><div class="row" style="margin-top:8px"><button class="sm go" data-x="shr">📤 Share</button>'+(f.st==="t"?'<button class="sm" data-x="bk">↺ Back to my list</button>':'')+'<button class="sm" data-x="cx">Cancel</button></div>';
   openSheet(h,function(o){
     var paint=function(){var b=o.querySelector("#fs_r");b.innerHTML=[1,2,3,4,5].map(function(i){return '<button type="button" class="chip'+(i<=r?" on":"")+'" data-sr="'+i+'">'+i+' ★</button>'}).join("");Array.prototype.forEach.call(b.querySelectorAll("[data-sr]"),function(x){x.onclick=function(){var v=+x.getAttribute("data-sr");r=r===v?0:v;paint()}})};paint();
-    o.querySelector('[data-x="cx"]').onclick=closeSheet;
+    o.querySelector('[data-x="cx"]').onclick=closeSheet;o.querySelector('[data-x="shr"]').onclick=function(){sheetShare("f",id)};
     var bk=o.querySelector('[data-x="bk"]');if(bk)bk.onclick=function(){f.st="w";ieSave();closeSheet();render()};
     o.querySelector('[data-x="sv"]').onclick=function(){f.st="t";f.r=r;f.nt=o.querySelector("#fs_n").value.trim().slice(0,120);f.d=f.d||today();ieSave();closeSheet();toast("Saved ✅");foodView="t";render()}})}
+var SHR_STY={green:["#0b6b43","#169b62","#1fb574"],night:["#0b1020","#1e293b","#3b4a6b"],sunset:["#ff883e","#e8590c","#c2255c"],ocean:["#0b4f6c","#1864ab","#15aabf"]},
+EMF='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif',FNT='Inter,system-ui,-apple-system,"Segoe UI",Roboto,'+EMF,emOkV=null,shrSt={fmt:"sq",sty:"",ph:0},shrFile=null,shrImg={},shrSeq=0,shrUrl="";
+function emOk(){if(emOkV!==null)return emOkV;try{var c=document.createElement("canvas");c.width=c.height=40;var x=c.getContext("2d");x.font="32px "+EMF;x.textBaseline="top";x.fillText(flag("IE"),0,0);var d=x.getImageData(0,0,40,40).data,n=0;for(var i=0;i<d.length;i+=4)if(d[i+3]>60&&Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>60)n++;emOkV=n>30}catch(e){emOkV=false}return emOkV}
+function niceD(d,mo){if(!d)return "";var t=new Date(d+"T12:00:00");return isNaN(t)?br(d):t.toLocaleDateString("en-IE",mo?{month:"long",year:"numeric"}:{day:"numeric",month:"short",year:"numeric"})}
+function cvRR(x,X,Y,W,H,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+W,Y,X+W,Y+H,r);x.arcTo(X+W,Y+H,X,Y+H,r);x.arcTo(X,Y+H,X,Y,r);x.arcTo(X,Y,X+W,Y,r);x.closePath()}
+function cvFlag(x,c,cx,cy,sz){x.textAlign="center";x.textBaseline="middle";if(emOk()){x.font=sz+"px "+EMF;x.fillText(flag(c),cx,cy);return}var w=sz*1.12,h=sz*.78;x.fillStyle="rgba(255,255,255,.95)";cvRR(x,cx-w/2,cy-h/2,w,h,sz*.14);x.fill();x.fillStyle="#0b6b43";x.font="800 "+Math.round(sz*.44)+"px "+FNT;x.fillText(c,cx,cy+sz*.02)}
+function cvFt(c){return emOk()?flag(c)+" ":""}
+function cvFit(x,t,maxW,w,sz,min){t=String(t||"");x.font=w+" "+sz+"px "+FNT;while(sz>min&&x.measureText(t).width>maxW){sz-=4;x.font=w+" "+sz+"px "+FNT}if(x.measureText(t).width>maxW){while(t.length>1&&x.measureText(t+"…").width>maxW)t=t.slice(0,-1);t+="…"}return t}
+function cvWrap(x,t,X,Y,maxW,lh,max){var w=String(t||"").split(/\s+/).filter(Boolean),line="",n=0;
+  for(var i=0;i<w.length;i++){var tt=line?line+" "+w[i]:w[i];if(x.measureText(tt).width>maxW&&line){if(n===max-1){while(line.length>1&&x.measureText(line+"…").width>maxW)line=line.slice(0,-1);x.fillText(line+"…",X,Y);return Y+lh}x.fillText(line,X,Y);Y+=lh;n++;line=w[i]}else line=tt}
+  if(line){x.fillText(line,X,Y);Y+=lh}return Y}
+function cvBg(x,W,H,sty){var c=SHR_STY[sty]||SHR_STY.green,g=x.createLinearGradient(0,0,W*.7,H);g.addColorStop(0,c[0]);g.addColorStop(.6,c[1]);g.addColorStop(1,c[2]);x.fillStyle=g;x.fillRect(0,0,W,H);
+  var r=x.createRadialGradient(W*.88,H*.08,0,W*.88,H*.08,W*.75);r.addColorStop(0,"rgba(255,255,255,.2)");r.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=r;x.fillRect(0,0,W,H);
+  var r2=x.createRadialGradient(W*.05,H*.98,0,W*.05,H*.98,W*.6);r2.addColorStop(0,"rgba(0,0,0,.22)");r2.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=r2;x.fillRect(0,0,W,H)}
+function cvBrand(x,W,H){var y=H-70;x.fillStyle="#169B62";x.fillRect(64,y-18,15,30);x.fillStyle="#fff";x.fillRect(79,y-18,15,30);x.fillStyle="#FF883E";x.fillRect(94,y-18,15,30);
+  x.fillStyle="rgba(255,255,255,.92)";x.font="700 30px "+FNT;x.textAlign="left";x.textBaseline="middle";x.fillText("My Ireland",124,y-2)}
+function cvLab(x,t,X,Y,al){x.fillStyle="rgba(255,255,255,.78)";x.font="700 30px "+FNT;x.textAlign=al||"left";x.textBaseline="alphabetic";try{x.letterSpacing="5px"}catch(e){}x.fillText(t.toUpperCase(),X,Y);try{x.letterSpacing="0px"}catch(e){}}
+function cvMap(x,X,Y,W,vis,org){var H=W*146/360,k=W/360,P=function(lon,lat){return [X+(lon+180)*k,Y+(84-lat)*k]};
+  x.fillStyle="rgba(255,255,255,.2)";LANDS.forEach(function(p){x.beginPath();p.forEach(function(q,i){var a=P(q[0],q[1]);if(i)x.lineTo(a[0],a[1]);else x.moveTo(a[0],a[1])});x.closePath();x.fill()});
+  if(org&&ccPos(org.c)&&org.c!=="IE"){var a=ccPos(org.c),b=ccPos("IE"),p1=P(a[0],a[1]),p2=P(b[0],b[1]);x.save();x.strokeStyle="rgba(255,216,168,.95)";x.lineWidth=k*1.1;x.setLineDash([k*2.6,k*2]);x.beginPath();x.moveTo(p1[0],p1[1]);x.quadraticCurveTo((p1[0]+p2[0])/2,Math.max(Y+k*4,(p1[1]+p2[1])/2-Math.abs(p2[0]-p1[0])*.22-k*6),p2[0],p2[1]);x.stroke();x.restore()}
+  vis.filter(ccPos).forEach(function(c){var q=ccPos(c),a=P(q[0],q[1]);x.fillStyle="rgba(255,136,62,.35)";x.beginPath();x.arc(a[0],a[1],k*5,0,7);x.fill();x.fillStyle="#ff883e";x.beginPath();x.arc(a[0],a[1],k*2.6,0,7);x.fill();x.strokeStyle="#fff";x.lineWidth=k*.9;x.stroke()});
+  if(org&&ccPos(org.c)){var o=ccPos(org.c),pp=P(o[0],o[1]);x.strokeStyle="#fff";x.lineWidth=k*1.2;x.beginPath();x.arc(pp[0],pp[1],k*3.6,0,7);x.stroke()}
+  return H}
+function cvCover(x,img,W,H){var sc=Math.max(W/img.width,H/img.height),w=img.width*sc,h=img.height*sc;x.drawImage(img,(W-w)/2,(H-h)/2,w,h)}
+function blobImg(b){return new Promise(function(ok,no){var u=URL.createObjectURL(b),i=new Image();i.onload=function(){ok(i)};i.onerror=function(){URL.revokeObjectURL(u);no(new Error("bad image"))};i.src=u})}
+function shrDraw(x,W,H,k,id,img){var st=H>W,P=72,cw=W-2*P,s=ieGet();
+  if(k==="m"){var g=visGroups(),cs=Object.keys(g),n=cs.length,pc=Math.min(100,Math.round(n/195*100)),ci={};s.vis.forEach(function(v){(v.ci||[]).forEach(function(c){ci[c.toLowerCase()]=1})});var nc=Object.keys(ci).length;
+    cvBg(x,W,H,shrSt.sty);var y=st?230:130;cvLab(x,"My travel map",P,y);y+=st?150:118;
+    x.fillStyle="#fff";x.textAlign="left";x.fillText(cvFit(x,n+(n===1?" country":" countries"),cw,"800",st?150:124,60),P,y);
+    y+=st?76:62;x.fillStyle="rgba(255,255,255,.85)";x.font="500 38px "+FNT;x.fillText(cvFit(x,pc+"% of the world · "+s.vis.length+(s.vis.length===1?" trip":" trips")+(nc?" · "+nc+(nc===1?" city":" cities"):""),cw,"500",38,26),P,y);
+    y+=st?190:44;y+=cvMap(x,P-24,y,cw+48,cs,s.org)+(st?70:30);
+    var fl=visSort(s.vis).map(function(v){return v.c}).filter(function(c,i,a){return a.indexOf(c)===i}),per=10,rows=st?3:1,fs=Math.floor(cw/per)-16,cnt=Math.min(fl.length,per*rows);
+    for(var i=0;i<cnt;i++){var r=Math.floor(i/per),cI=i%per;cvFlag(x,fl[i],P+fs/2+8+cI*(cw/per),y+fs/2+r*(fs+22),fs)}
+    if(fl.length>cnt){x.fillStyle="rgba(255,255,255,.8)";x.font="600 30px "+FNT;x.textAlign="right";x.textBaseline="alphabetic";x.fillText("+"+(fl.length-cnt)+" more",W-P,y+Math.ceil(cnt/per)*(fs+22)+30)}
+    y+=Math.max(1,Math.ceil(cnt/per))*(fs+22)+(st?60:16);
+    if(s.org){x.fillStyle="rgba(255,255,255,.92)";x.font="600 36px "+FNT;x.textAlign="left";x.textBaseline="alphabetic";x.fillText(cvFit(x,"🏠 From "+cvFt(s.org.c)+(s.org.ci?s.org.ci+", ":"")+ctName(s.org.c)+(s.org.c!=="IE"?"  →  "+cvFt("IE")+"Ireland":""),cw,"600",36,24),P,Math.min(y+20,H-150))}
+    if(st){var ty=Math.max(y+110,1440),tw=(cw-40)/3;[[s.vis.length,s.vis.length===1?"trip":"trips"],[nc,nc===1?"city":"cities"],[pc+"%","of the world"]].forEach(function(q,i){var tx=P+i*(tw+20);x.fillStyle="rgba(255,255,255,.14)";cvRR(x,tx,ty,tw,200,30);x.fill();x.fillStyle="#fff";x.textAlign="center";x.textBaseline="alphabetic";x.font="800 80px "+FNT;x.fillText(String(q[0]),tx+tw/2,ty+110);x.fillStyle="rgba(255,255,255,.8)";x.font="600 30px "+FNT;x.fillText(q[1],tx+tw/2,ty+158)})}
+    cvBrand(x,W,H);return}
+  if(k==="c"){var l=visSort(s.vis.filter(function(v){return v.c===id})),fr={};s.vis.forEach(function(v){var d=v.d||"9999";if(!fr[v.c]||d<fr[v.c])fr[v.c]=d});
+    var ord=Object.keys(fr).sort(function(a,b){return fr[a].localeCompare(fr[b])}),N=ord.indexOf(id)+1,cs2={};l.forEach(function(v){(v.ci||[]).forEach(function(c){cs2[c]=1})});
+    cvBg(x,W,H,shrSt.sty);var fy=st?780:370,fz=st?400:280;cvLab(x,N?"Country #"+N+" of my journey":"Visited",W/2,st?230:120,"center");
+    cvFlag(x,id,W/2,fy,fz);var y=fy+fz*.72+(st?40:10);x.fillStyle="#fff";x.textAlign="center";x.textBaseline="alphabetic";x.fillText(cvFit(x,ctName(id),cw,"800",st?110:92,48),W/2,y);
+    y+=st?80:64;var cl=Object.keys(cs2);if(cl.length){x.fillStyle="rgba(255,255,255,.9)";x.font="500 40px "+FNT;y=cvWrap(x,cl.join(" · "),W/2,y,cw,54,2)+8}
+    if(l.length){x.fillStyle="rgba(255,255,255,.8)";x.font="600 36px "+FNT;x.fillText(l.length>1?l.length+" visits · last in "+niceD(l[0].d,1):l[0].d?"📅 "+niceD(l[0].d,1):"",W/2,y+(st?20:8))}
+    cvBrand(x,W,H);return}
+  if(k==="p"){var pl=getPlc(id)||{n:"Place"};
+    if(img){x.fillStyle="#000";x.fillRect(0,0,W,H);cvCover(x,img,W,H);var gr=x.createLinearGradient(0,H*.4,0,H);gr.addColorStop(0,"rgba(0,0,0,0)");gr.addColorStop(1,"rgba(0,0,0,.82)");x.fillStyle=gr;x.fillRect(0,H*.4,W,H*.6);var gt=x.createLinearGradient(0,0,0,H*.18);gt.addColorStop(0,"rgba(0,0,0,.35)");gt.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=gt;x.fillRect(0,0,W,H*.18)}
+    else{cvBg(x,W,H,shrSt.sty);x.textAlign="center";x.textBaseline="middle";x.font=(st?320:230)+"px "+EMF;x.fillText("📍",W/2,st?720:330)}
+    var y=H-(st?470:(img?380:400));x.textAlign="left";x.textBaseline="alphabetic";x.fillStyle="rgba(255,255,255,.88)";x.font="600 36px "+FNT;
+    var meta=(pl.c?cvFt(pl.c)+ctName(pl.c):"")+(pl.d?(pl.c?" · ":"")+niceD(pl.d):"");if(meta)x.fillText(cvFit(x,meta,cw,"600",36,24),P,y);y+=96;
+    x.fillStyle="#fff";x.font="800 84px "+FNT;y=cvWrap(x,pl.n,P,y,cw,92,2);
+    if(pl.nt){x.fillStyle="rgba(255,255,255,.85)";x.font="500 34px "+FNT;cvWrap(x,pl.nt,P,y+4,cw,46,2)}
+    cvBrand(x,W,H);return}
+  if(k==="f"){var f=s.food.filter(function(z){return z.id===id})[0]||{n:"Food"},tr=f.st==="t";
+    cvBg(x,W,H,shrSt.sty);cvLab(x,tr?"I tried":"On my food list",W/2,st?230:120,"center");
+    var ey=st?760:340,ez=st?320:220;x.textAlign="center";x.textBaseline="middle";x.font=ez+"px "+EMF;x.fillText("🍽️",W/2,ey);if(f.c)cvFlag(x,f.c,W/2+ez*.48,ey+ez*.36,Math.round(ez*.42));
+    var y=ey+ez*.72+(st?50:28);x.fillStyle="#fff";x.textBaseline="alphabetic";x.font="800 92px "+FNT;y=cvWrap(x,f.n,W/2,y,cw,100,2);
+    if(tr&&f.r){x.fillStyle="#ffd43b";x.font="700 70px "+FNT;x.fillText(stars(f.r),W/2,y+6);y+=84}
+    var m2=(f.c?ctName(f.c):"")+(tr&&f.d?(f.c?" · ":"")+niceD(f.d):"");if(m2){x.fillStyle="rgba(255,255,255,.85)";x.font="600 36px "+FNT;x.fillText(cvFit(x,m2,cw,"600",36,24),W/2,y+8);y+=56}
+    if(f.nt){x.fillStyle="rgba(255,255,255,.85)";x.font="italic 500 34px "+FNT;cvWrap(x,"“"+f.nt+"”",W/2,y+14,cw,46,2)}
+    cvBrand(x,W,H)}}
+function shrMake(k,id){var W=1080,H=shrSt.fmt==="st"?1920:1080,cv=document.createElement("canvas");cv.width=W;cv.height=H;
+  var fo=document.fonts&&document.fonts.load?Promise.all([document.fonts.load("800 80px Inter"),document.fonts.load("600 36px Inter"),document.fonts.load("500 36px Inter")]).catch(function(){}):Promise.resolve(),im=Promise.resolve(null);
+  if(k==="p"&&shrSt.sty==="photo"){var pl=getPlc(id),a=pl&&(pl.ph||[])[shrSt.ph];if(a)im=shrImg[a]?Promise.resolve(shrImg[a]):arqBlob(a).then(blobImg).then(function(i){shrImg[a]=i;return i}).catch(function(){return null})}
+  return Promise.all([fo,im]).then(function(r){shrDraw(cv.getContext("2d"),W,H,k,id,r[1]);return cv})}
+function shrCan(){try{return !!(navigator.canShare&&navigator.canShare({files:[new File(["x"],"a.jpg",{type:"image/jpeg"})]}))}catch(e){return false}}
+function shrSave(){if(!shrFile)return;var u=URL.createObjectURL(shrFile),a=document.createElement("a");a.href=u;a.download=shrFile.name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},5000);toast("Image saved ✅")}
+function shrGo(){if(!shrFile)return;if(!shrCan()){shrSave();return}navigator.share({files:[shrFile]}).catch(function(e){if(e&&e.name!=="AbortError")shrSave()})}
+function sheetShare(k,id){shrSt={fmt:"sq",sty:"",ph:0};if(shrUrl){URL.revokeObjectURL(shrUrl);shrUrl=""}shrPaint(k,id)}
+function shrPaint(k,id){var pl=k==="p"?getPlc(id):null,phs=pl?(pl.ph||[]):[];if(shrSt.ph>=phs.length)shrSt.ph=0;
+  var stys=(phs.length?[["photo","📷 Photo"]]:[]).concat([["green","🟢 Green"],["night","🌙 Night"],["sunset","🌅 Sunset"],["ocean","🌊 Ocean"]]);if(!shrSt.sty)shrSt.sty=phs.length?"photo":k==="f"?"sunset":"green";
+  var ttl=k==="m"?"My travel map":k==="c"?cvFt(id)+ctName(id):k==="p"?(pl?pl.n:"Place"):((ieGet().food.filter(function(z){return z.id===id})[0]||{}).n||"Food"),can=shrCan();
+  var h='<div class="sh-h"><span class="ci xl" style="--c:var(--ac)">📤</span><div><div class="mut">Share a picture</div><div class="hd" style="font-size:17px">'+esc(ttl)+'</div></div></div>'
+   +'<div class="shrpv '+shrSt.fmt+'"><img id="shr_i" alt="Preview of the picture"'+(shrUrl?' src="'+shrUrl+'"':'')+'><div class="mut" id="shr_w">Creating…</div></div>'
+   +'<div class="seg" style="margin-top:12px"><button data-sf="sq" class="'+(shrSt.fmt==="sq"?"on":"")+'">⬛ Post</button><button data-sf="st" class="'+(shrSt.fmt==="st"?"on":"")+'">📱 Story</button></div>'
+   +'<div class="chips" style="margin-top:2px">'+stys.map(function(o){return '<button type="button" class="chip'+(shrSt.sty===o[0]?" on":"")+'" data-ss="'+o[0]+'">'+o[1]+'</button>'}).join("")+'</div>'
+   +(phs.length>1&&shrSt.sty==="photo"?'<label>Photo</label><div class="shrph">'+phs.map(function(a,i){return '<button type="button" data-sp="'+i+'" class="'+(i===shrSt.ph?"on":"")+'" aria-label="Photo '+(i+1)+'">'+thImg(a,48)+'</button>'}).join("")+'</div>':'')
+   +'<button class="btn" data-x="go" disabled>'+(can?"📤 Share to…":"⬇️ Save image")+'</button><div class="row" style="margin-top:8px">'+(can?'<button class="sm" data-x="dw">⬇️ Save image</button>':'')+'<button class="sm" data-x="cx">Close</button></div>';
+  openSheet(h,function(o){var g=function(q){return o.querySelector(q)},seq=++shrSeq;shrFile=null;
+    Array.prototype.forEach.call(o.querySelectorAll("[data-sf]"),function(b){b.onclick=function(){shrSt.fmt=b.getAttribute("data-sf");shrPaint(k,id)}});
+    Array.prototype.forEach.call(o.querySelectorAll("[data-ss]"),function(b){b.onclick=function(){shrSt.sty=b.getAttribute("data-ss");shrPaint(k,id)}});
+    Array.prototype.forEach.call(o.querySelectorAll("[data-sp]"),function(b){b.onclick=function(){shrSt.ph=+b.getAttribute("data-sp");shrPaint(k,id)}});
+    g('[data-x="cx"]').onclick=closeSheet;g('[data-x="go"]').onclick=shrGo;var dw=g('[data-x="dw"]');if(dw)dw.onclick=shrSave;
+    shrMake(k,id).then(function(cv){if(seq!==shrSeq)return;cv.toBlob(function(b){if(seq!==shrSeq||!b)return;var nm="my-ireland-"+({m:"map",c:"country",p:"place",f:"food"})[k]+"-"+Date.now()+".jpg";
+      try{shrFile=new File([b],nm,{type:"image/jpeg"})}catch(e){b.name=nm;shrFile=b}
+      if(shrUrl)URL.revokeObjectURL(shrUrl);shrUrl=URL.createObjectURL(b);var im=g("#shr_i"),w=g("#shr_w");if(im)im.src=shrUrl;if(w)w.style.display="none";var bt=g('[data-x="go"]');if(bt)bt.disabled=false},"image/jpeg",.92)}).catch(function(){var w=g("#shr_w");if(w)w.textContent="Couldn't create the picture"})})}
 function sheetSurprise(){
   var w=ieGet().food.filter(function(f){return f.st!=="t"});if(!w.length)return;var f=w[Math.floor(Math.random()*w.length)];
   openSheet('<div class="sh-h"><span class="ci xl" style="--c:var(--ac2)">🎲</span><div><div class="mut">Today you should try</div><div class="hd" style="font-size:19px">'+(f.c?flag(f.c)+' ':'')+esc(f.n)+'</div>'+(f.c?'<div class="mut">'+esc(ctName(f.c))+'</div>':'')+'</div></div><button class="btn" data-x="ok" style="margin-top:0">I tried it ✓</button><div class="row" style="margin-top:8px"><button class="sm" data-x="ag">🎲 Another one</button><button class="sm" data-x="cx">Close</button></div>',function(o){
@@ -1336,7 +1444,7 @@ function viewMais(){
   +grp("House","🏠","House","My house, people, files, history",it("casa","🏠","My house",hs,vote||"")+it("pessoas","👥","People and shares",esc(act.map(function(p){return p.nome}).join(", ")),"")+it("arq","📁","Files","Household documents",arqAll().filter(function(a){return !a.trip}).length||"")+it("log","📜","History","Who changed what, and when","")+it("hist","🗑️","Bin","Deleted items you can restore",hist.length||""),vote||"")
   +grp("SettlinginIreland","☘️","Settling in Ireland","Salary, transport, documents, currency",ieMaisRows(it),ieAlerts()||"")
   +'<div class="lst msolo">'+it("travel","✈️","Travel",(ieGet().trp.length||ieGet().vis.length?ieGet().trp.length+" planned · "+ieGet().vis.length+" done · ":"")+"Trips, countries, places, photos, food","")+'</div>'
-  +grp("Me","🙂","Me","Profile, appearance, account",it("perfil","🙂","My profile","Name, photo, phone","")+it("tema","🎨","Appearance",esc(th.n),"")+it("conta","⚙️","Account",db&&user?esc(user.email||""):"",""),"")
+  +grp("Me","🙂","Me","Profile, appearance, shortcuts, account",it("perfil","🙂","My profile","Name, photo, phone","")+'<button class="mrow" data-qedit="1"><span class="mi-i">⭐</span><span class="mi-t"><b>Home shortcuts</b><small>Choose the 6 shortcuts on your home screen</small></span><span class="chev">›</span></button>'+it("tema","🎨","Appearance",esc(th.n),"")+it("conta","⚙️","Account",db&&user?esc(user.email||""):"",""),"")
   +grp("App","📱","App","Backup, tutorial, share, support",it("bkp","💾","Backup","Download a copy of your data","")+it("tut","📖","Tutorial","How everything in the app works","")+'<button class="mrow" data-terms="1"><span class="mi-i">🔒</span><span class="mi-t"><b>Privacy and terms of use</b><small>Read them again</small></span><span class="chev">›</span></button><button class="mrow" data-sa="1"><span class="mi-i">📤</span><span class="mi-t"><b>Share the app</b><small>Send the link on WhatsApp or anywhere</small></span><span class="chev">›</span></button>'+it("msg","✉️","Message the admin","Questions, problems, ideas","")+it("doar","💚","Support the app","Optional donation · Pix or EUR",""),"")+'</div>';
 }
 var CODE_RE=/^[A-HJ-NP-Z2-9]{10}$/;
@@ -1555,7 +1663,7 @@ conj:["Joint account","Marks people in the same group as sharing one account, li
 pais:["Countries visited","Your personal travel map: every country you have been to, shown as a flag.","Tap Add, choose the country (type its name to search) and, if you want, a date and cities. The Where I was born row saves your home country and city (only one). Tap a flag to see or add trips, and tap a trip in the list to edit it. Only you see this page."],
 plc:["Places and photos","Your list of tourist spots and a photo album of your trips.","Tap New place, give it a name and, if you want, a country, date and note. Open a place to add photos. The Album switch shows every photo you have taken in one place. Only you see it."],
 food:["Food list","Dishes from around the world you want to taste, and the ones you already tried.","Type a dish, optionally choose its country and tap Add. When you taste it, tap I tried it and give it stars. Surprise me picks something random from your list."],
-travel:["Travel","Everything about your trips in one place: planned trips, trips done, countries, photos of tourist spots and food.","Tap See all to open a section, or use the buttons at the top to plan a trip, add a country, a place or a dish."],trp:["Trip planner","Your upcoming trips with dates, a budget, a checklist and your bookings.","Tap Plan a trip. Open it and use Bookings & documents to import tickets, hotel reservations and more (several files at once). Expenses added with the same name in Trip or event count against the budget, and the Add expense button fills that in for you. After the trip, tap I have been there to add it to your visited countries."],
+travel:["Travel","Everything about your trips in one place: planned trips, trips done, countries, photos of tourist spots and food.","Tap See all to open a section, or use the buttons at the top to plan a trip, add a country, a place or a dish. Tap the house under the map to set where you are from. Tap 📤 Share (on the map, a country, a place or a dish) to create a nice picture and send it to WhatsApp, Instagram or any app."],trp:["Trip planner","Your upcoming trips with dates, a budget, a checklist and your bookings.","Tap Plan a trip. Open it and use Bookings & documents to import tickets, hotel reservations and more (several files at once). Expenses added with the same name in Trip or event count against the budget, and the Add expense button fills that in for you. After the trip, tap I have been there to add it to your visited countries."],
 arqvis:["Who can see it","Controls who can open this file.","Household is visible to everyone in the house. Only me / choose lets you pick specific people."],
 chat:["Chat","A chat with your house and a public one for all users.","My house is private to your house. Everyone is public, so never share bank details or addresses. Messages disappear after 15 days."],
 nopts:["Notices and shopping list","How the noticeboard works.","Notice is for reminders and tasks. Shopping list gathers items together and you tick them off. Pin keeps it on top. Date and recipient add a countdown and say who it is for."]
@@ -1772,6 +1880,7 @@ function bindIe(v){
 function helpKey(){return tab==="avisos"&&avView==="cal"?"cal":tab}
 function ptitle(){return tab==="nova"&&editId?"Edit expense":({lista:"Expenses",div:"Expenses",nova:"New expense",avisos:avView==="cal"?"Calendar":"Noticeboard",mais:"More",travel:"Travel",pessoas:"People",tema:"Appearance",orc:"Limits",doar:"Support the app",conta:"Account",casa:"My house",perfil:"My profile",log:"History",msg:"Message the admin",fixas:"Recurring bills",arq:"Files",hist:"Bin",gast:"Spending history",meta:"Savings goal",cobr:"Who owes you",cmp:"Compare months",trans:"Dublin transport",viag:"Trips and events",env:"Money sent to Brazil",preco:"Price book",bkp:"Backup",tut:"Tutorial",chk:"Arrival checklist",docs:"Documents",fx:"Currency",sal:"Monthly salary",ov:"Monthly overview",pais:"Countries visited",plc:"Places and photos",food:"Food list",trp:"Trip planner"})[tab]||""}
 function render(){
+  var soft=rqSoft;rqSoft=false;
   var rf=!!(document.activeElement&&document.activeElement.id==="n_t");
   refMap=null;
   if(tab!==shownTab){shownTab=tab;if(!popping){try{history.pushState({t:tab},"")}catch(e){}}}popping=false;
@@ -1785,10 +1894,10 @@ function render(){
   var ab=$("allb");ab.textContent=all?"All ✓":"View all";ab.className="all"+(all?" on":"");
   var sub=SUBS.indexOf(tab)>-1,hl=sub?"mais":tab==="div"?"lista":tab,nb=nBadge();
   var t=[["inicio",'<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',"Home"],["lista",'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',"Expenses"],["nova",'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',"Add"],["avisos",'<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',"Notices"],["mais",'<svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',"More"]];
-  var qn=qCounts(),sl=[["avisos","📅","Calendar","cal","",0],["avisos","🛒","Shopping list","board","lista",qn.sh],["fixas","🔁","Recurring bills","","",qn.fx],["travel","✈️","Travel","","",0],["arq","📁","Files","","",0],["conta","⚙️","Account","","",0]];
-  var navH='<div class="nsec nbrand"><svg class="flag" viewBox="0 0 30 20"><rect width="10" height="20" fill="#169B62"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#FF883E"/></svg>My Ireland</div>'+t.map(function(x){return '<button data-t="'+x[0]+'" class="'+(x[0]==="nova"?"fab ":"")+(hl===x[0]?"on":"")+'"><span>'+x[1]+'</span>'+x[2]+(x[0]==="avisos"&&nb?'<i class="bdg">'+nb+'</i>':'')+'</button>'}).join("")+'<div class="nsec nh">Shortcuts</div>'+sl.map(function(x){var on=tab===x[0]&&(x[0]!=="avisos"||(x[3]==="cal"&&avView==="cal"));return '<button data-t="'+x[0]+'" class="nsec nl'+(on?' on':'')+'"'+(x[3]?' data-av="'+x[3]+'"':'')+(x[4]?' data-nt="'+x[4]+'"':'')+'><span>'+x[1]+'</span>'+x[2]+(x[5]?'<i class="bdg">'+x[5]+'</i>':'')+'</button>'}).join("");if(navH!==navLast){navLast=navH;$("nav").innerHTML=navH}
-  if(!$("nav").onclick)$("nav").onclick=function(ev){var b=ev.target.closest("button[data-t]");if(!b)return;lim=40;tab=b.getAttribute("data-t");msg="";if(b.hasAttribute("data-av"))avView=b.getAttribute("data-av");else if(tab==="avisos"&&isDesk())avView="board";if(b.hasAttribute("data-nt"))ntype=b.getAttribute("data-nt");if(tab!=="nova")editId="";render();window.scrollTo(0,0)};
-  var v=$("view");
+  var qn=qCounts(),qcz={shop:qn.sh,fixas:qn.fx,docs:ieAlerts()},sl=qaKeys().map(function(k,i){var o=qaOpt(k);return [k==="shop"||k==="cal"?"avisos":k,o[1],o[2],k==="cal"?"cal":k==="shop"?"board":"",k==="shop"?"lista":"",qcz[k]||0,i]}).concat([["conta","⚙️","Account","","",0,-1]]);
+  var navH='<div class="nsec nbrand"><svg class="flag" viewBox="0 0 30 20"><rect width="10" height="20" fill="#169B62"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#FF883E"/></svg>My Ireland</div>'+t.map(function(x){return '<button data-t="'+x[0]+'" class="'+(x[0]==="nova"?"fab ":"")+(hl===x[0]?"on":"")+'"><span>'+x[1]+'</span>'+x[2]+(x[0]==="avisos"&&nb?'<i class="bdg">'+nb+'</i>':'')+'</button>'}).join("")+'<div class="nsec nh">Shortcuts<button type="button" class="nedit" data-qedit="1" title="Change shortcuts" aria-label="Change shortcuts">✏️</button></div>'+sl.map(function(x){var on=tab===x[0]&&(x[0]!=="avisos"||(x[3]==="cal"&&avView==="cal"));return '<button data-t="'+x[0]+'" class="nsec nl'+(on?' on':'')+'"'+(x[3]?' data-av="'+x[3]+'"':'')+(x[4]?' data-nt="'+x[4]+'"':'')+(x[6]>-1?' data-qi="'+x[6]+'" title="Right-click to change this shortcut"':'')+'><span>'+x[1]+'</span>'+x[2]+(x[5]?'<i class="bdg">'+x[5]+'</i>':'')+'</button>'}).join("");if(navH!==navLast){navLast=navH;$("nav").innerHTML=navH}
+  if(!$("nav").onclick){$("nav").oncontextmenu=function(ev){var b=ev.target.closest("[data-qi]");if(!b)return;ev.preventDefault();sheetQa(+b.getAttribute("data-qi"))};$("nav").onclick=function(ev){if(ev.target.closest("[data-qedit]")){sheetQaAll();return}var b=ev.target.closest("button[data-t]");if(!b)return;lim=40;tab=b.getAttribute("data-t");msg="";if(b.hasAttribute("data-av"))avView=b.getAttribute("data-av");else if(tab==="avisos"&&isDesk())avView="board";if(b.hasAttribute("data-nt"))ntype=b.getAttribute("data-nt");if(tab!=="nova")editId="";render();window.scrollTo(0,0)}}
+  var v=$("view"),vh0=v._vh;v._vh="";
   if(local&&!cfg.pessoas.length){cfg.pessoas=[{id:"p0",nome:"You",pct:100,grupo:"",ativo:true}];pmap=null;me=me||"p0"}
   var gate=db&&(needAuth||(user&&(needCasa()||needWho())));
   $("nav").style.display=gate?"none":"";chatSync(!!(db&&user&&ready&&!gate));
@@ -1797,7 +1906,9 @@ function render(){
   if(db&&user&&needCasa()){v.innerHTML=viewCasa();bindAuth(v);return}
   if(db&&user&&needWho()){v.innerHTML=viewWho();bindAuth(v);return}
   var list=items.filter(inPeriod),listAll=itemsAll.filter(inPeriod),tch=v.getAttribute("data-tab")!==tab;v.setAttribute("data-tab",tab);v.classList.toggle("anim",tch);
-  v.innerHTML=(tab==="inicio"?"":'<div class="pt">'+(sub?'<button class="back" data-go="'+(["trp","pais","plc","food"].indexOf(tab)>-1?"travel":"mais")+'" aria-label="Back">‹</button>':'')+'<h2>'+esc(ptitle())+'</h2>'+hq(helpKey())+'</div>')+(tab==="inicio"?viewInicio():tab==="nova"?viewNova():tab==="lista"?viewLista(list):tab==="div"?viewDiv(list,listAll):tab==="hist"?viewHist():tab==="avisos"?avSeg()+(avView==="cal"?viewCal():viewAvisos()):tab==="mais"?viewMais():tab==="fixas"?viewFixas():tab==="arq"?viewArq():tab==="pessoas"?viewPessoas():tab==="tema"?viewTema():tab==="orc"?viewOrc():tab==="doar"?viewDoar():tab==="casa"?viewCasaPage():tab==="perfil"?viewPerfil():tab==="log"?viewLog():tab==="msg"?viewMsg():tab==="tut"?viewTut():tab==="gast"?viewGastos():tab==="meta"?viewMeta():tab==="cobr"?viewCobr():tab==="cmp"?viewCmp():tab==="trans"?viewTrans():tab==="viag"?viewViag():tab==="env"?viewEnv():tab==="preco"?viewPreco():tab==="bkp"?viewBkp():tab==="chk"?viewChk():tab==="docs"?viewDocs():tab==="fx"?viewFx():tab==="sal"?viewSal():tab==="ov"?viewOv():tab==="pais"?viewPais():tab==="plc"?viewPlc():tab==="food"?viewFood():tab==="trp"?viewTrp():tab==="travel"?viewTravel():viewConta());
+  var vh=(tab==="inicio"?"":'<div class="pt">'+(sub?'<button class="back" data-go="'+(["trp","pais","plc","food"].indexOf(tab)>-1?"travel":"mais")+'" aria-label="Back">‹</button>':'')+'<h2>'+esc(ptitle())+'</h2>'+hq(helpKey())+'</div>')+(tab==="inicio"?viewInicio():tab==="nova"?viewNova():tab==="lista"?viewLista(list):tab==="div"?viewDiv(list,listAll):tab==="hist"?viewHist():tab==="avisos"?avSeg()+(avView==="cal"?viewCal():viewAvisos()):tab==="mais"?viewMais():tab==="fixas"?viewFixas():tab==="arq"?viewArq():tab==="pessoas"?viewPessoas():tab==="tema"?viewTema():tab==="orc"?viewOrc():tab==="doar"?viewDoar():tab==="casa"?viewCasaPage():tab==="perfil"?viewPerfil():tab==="log"?viewLog():tab==="msg"?viewMsg():tab==="tut"?viewTut():tab==="gast"?viewGastos():tab==="meta"?viewMeta():tab==="cobr"?viewCobr():tab==="cmp"?viewCmp():tab==="trans"?viewTrans():tab==="viag"?viewViag():tab==="env"?viewEnv():tab==="preco"?viewPreco():tab==="bkp"?viewBkp():tab==="chk"?viewChk():tab==="docs"?viewDocs():tab==="fx"?viewFx():tab==="sal"?viewSal():tab==="ov"?viewOv():tab==="pais"?viewPais():tab==="plc"?viewPlc():tab==="food"?viewFood():tab==="trp"?viewTrp():tab==="travel"?viewTravel():viewConta());
+  if(soft&&!tch&&vh0===vh){v._vh=vh;syncJoint();return}
+  v._vh=vh;v.innerHTML=vh;
   var each=function(sel,fn){Array.prototype.forEach.call(v.querySelectorAll(sel),fn)};
   each(".bar i",function(e){if(!e.hasAttribute("data-bw"))return;var w=e.getAttribute("data-bw")+"%";if(tch)setTimeout(function(){e.style.width=w},30);else{e.style.transition="none";e.style.width=w}});
   each("[data-sc]",function(b){b.onclick=function(){sheetItem(b.getAttribute("data-sc"))}});
@@ -1836,7 +1947,7 @@ function render(){
       if(whos.length>1){var s=paySum();if(Math.abs(s-val)>1){toast("What each person paid ("+fmt(s)+") must add up to the total ("+fmt(val)+").");return}
         pg={};var big=0;whos.forEach(function(k){var a=pamt[k]||0;if(a>0){pg[gfirst(k)]=a;if(a>big){big=a;pid0=gfirst(k)}}});if(Object.keys(pg).length<2)pg=null}
       var isp=!editId&&sopen?itemSplit(val):null;if(isp&&isp.err){toast(isp.err);return}
-      var rf=$("f_r")&&$("f_r").files&&$("f_r").files[0],d=$("f_d").value||today(),data={tipo:"compra",pid:pid0,valor:val,data:d,cat:cat,local:$("f_l").value.trim(),itens:$("f_i").value.trim(),div:isp?isp.div:snapDiv(),viag:$("f_t").value.trim().slice(0,40),lanc:me||"",criado:Date.now()};if(isp)data.itd=isp.rows;if(pg)data.pagos=pg;
+      var rf=$("f_r")&&fpFiles($("f_r"))[0],d=$("f_d").value||today(),data={tipo:"compra",pid:pid0,valor:val,data:d,cat:cat,local:$("f_l").value.trim(),itens:$("f_i").value.trim(),div:isp?isp.div:snapDiv(),viag:$("f_t").value.trim().slice(0,40),lanc:me||"",criado:Date.now()};if(isp)data.itd=isp.rows;if(pg)data.pagos=pg;
       if(editId){saveEdit(editId,{pid:data.pid,valor:data.valor,data:d,cat:cat,local:data.local,itens:data.itens,viag:data.viag,pagos:pg||(db?firebase.firestore.FieldValue.delete():null)});msg="";mon=d.slice(0,7);all=false;tab="lista";editId="";setWho(me?gkey(me):whos[0]);render();return}
       msg="";tab="inicio";parts=null;var svp=save(data,"Saved ✅");if(rf&&db&&user)svp.then(function(ref){if(ref)uploadReceipt(ref.id,rf,data)});sdraft=[];sopen=false;setWho(me?gkey(me):whos[0]);if(!db)return;render();
     };
@@ -1866,6 +1977,8 @@ function render(){
   }
   each("[data-go]",function(b){b.onclick=function(){tab=b.getAttribute("data-go");ntouch={};if(tab==="avisos")avView="board";msg="";if(tab!=="nova")editId="";render();window.scrollTo(0,0)}});
   bindQa(v);
+  each("[data-qedit]",function(b){b.onclick=sheetQaAll});
+  each("[data-shr]",function(b){b.onclick=function(){sheetShare(b.getAttribute("data-shr"),"")}});
   each("[data-shop]",function(b){b.onclick=function(){tab="avisos";avView="board";ntype="lista";msg="";render();window.scrollTo(0,0);var ni=$("n_t");if(ni)ni.focus()}});
   each("[data-at]",function(b){b.onclick=function(){arqTab=b.getAttribute("data-at");uscope=arqTab==="casa"||arqTab==="all"?"casa":"priv";arqShare="";render()}});
   each("[data-us]",function(b){b.onclick=function(){uscope=b.getAttribute("data-us");each("[data-us]",function(x){x.className="chip"+(x.getAttribute("data-us")===uscope?" on":"")});var sh=$("u_sh");if(sh)sh.style.display=uscope==="priv"?"block":"none"}});
@@ -2036,7 +2149,7 @@ else{
   });
 }
 })();
-if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
+if("serviceWorker" in navigator){var swHad=!!navigator.serviceWorker.controller,swRel=false,swGo=function(){if(swRel)return;swRel=true;location.reload()};navigator.serviceWorker.addEventListener("controllerchange",function(){if(!swHad)return;if(!document.querySelector(".sov")&&!typing())swGo();else document.addEventListener("visibilitychange",function(){if(document.hidden)swGo()})});window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
 (function(){
   var standalone=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone;
   var off=false;try{off=localStorage.getItem("instOff")==="1"}catch(e){}
