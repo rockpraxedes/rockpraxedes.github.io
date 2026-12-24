@@ -11,7 +11,7 @@ var pdraft=null,propostas=[],chatCasa=[],chatGeral=[],chatTab="casa",chatPainted
 var FLAG='<svg class="flag" viewBox="0 0 30 20"><rect width="10" height="20" fill="#169B62"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#FF883E"/></svg>';
 function ci(c){return '<span class="ci" style="--c:'+c[3]+'">'+c[1]+'</span>'}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function fmt(c){return cfg.cur+(c/100).toLocaleString("en-IE",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function fmt(c){return cfg.cur+(cfg.cur.length>1?"\u00a0":"")+(c/100).toLocaleString("en-IE",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function pctf(n){return (+n).toLocaleString("en-IE",{maximumFractionDigits:2})}
 function toCents(v){v=String(v).replace(/[^\d.,-]/g,"");if(/,\d{1,2}$/.test(v))v=v.replace(/\./g,"").replace(",",".");else v=v.replace(/,/g,"");var n=parseFloat(v);return isFinite(n)?Math.round(n*100):0}
 function pad(n){return String(n).padStart(2,"0")}
@@ -52,6 +52,7 @@ function av(id){var p=P(id);return '<span class="av" style="background:'+COLS[ci
 function colorOf(k){return COLS[cidx(gfirst(k))%COLS.length]}
 function avk(k){return '<span class="av" style="background:'+colorOf(k)+'">'+esc((gname(k)||"?").charAt(0).toUpperCase())+'</span>'}
 function snapDiv(){var a=cfg.pessoas.filter(function(p){return p.ativo!==false&&p.pct>0&&(!parts||parts.indexOf(p.id)>-1)}),s=a.reduce(function(t,p){return t+p.pct},0),d={};
+  if(dyOn&&tab==="nova"&&a.length){var dw=a.map(function(p){var n=dyD[p.id];return p.pct*(n===undefined?dyTot:Math.max(0,Math.min(dyTot,n)))}),ds=dw.reduce(function(t,w){return t+w},0);if(ds>0){a.forEach(function(p,i){d[p.id]=dw[i]/ds});return d}}
   if(!a.length||s<=0){a=cfg.pessoas.filter(function(p){return p.ativo!==false&&(!parts||parts.indexOf(p.id)>-1)});a.forEach(function(p){d[p.id]=1/a.length});return d}
   a.forEach(function(p){d[p.id]=p.pct/s});return d}
 function oweFor(pg,v,div){var g={},net={};for(var id in div){var k=gkey(id);g[k]=(g[k]||0)+div[id]}
@@ -63,7 +64,7 @@ function used(id){return itemsAll.concat(hist,notas).some(function(x){if(x.tipo=
 function loadCfg(c){var b=JSON.parse(JSON.stringify(DEF));
   if(c.pessoas&&c.pessoas.length)b.pessoas=c.pessoas.map(function(p){return{id:p.id,nome:p.nome||"?",pct:+p.pct||0,grupo:p.grupo||"",conj:!!p.conj,pag:p.pag||"",ativo:p.ativo!==false}});
   else if(c.names)b.pessoas.forEach(function(p,i){if(c.names[i])p.nome=c.names[i]});
-  b.cur=c.cur||"€";b.orcamento=c.orcamento||{};return b}
+  b.cur=c.cur||"€";b.orcamento=c.orcamento||{};b.chores=Array.isArray(c.chores)?c.chores.slice(0,60):[];b.dep=c.dep&&typeof c.dep==="object"?c.dep:null;return b}
 
 function desc(x){if(x.tipo==="acerto")return gname(gkey(norm(x.de)))+" → "+gname(gkey(norm(x.para)))+" "+fmt(x.valor);return fmt(x.valor)+" · "+(x.local||"no location")+" · "+catOf(x.cat)[2]+" · paid by "+payName(x)}
 function descAny(x){return x.tipo==="nota"?String(x.texto||"").slice(0,80)+(x.data?" · "+x.data:""):desc(x)}
@@ -130,6 +131,167 @@ function arqAll(){var m={};arqCasa.concat(arqVer).forEach(function(a){m[a.id]=a}
 function fmtSize(b){return b<1024?b+" B":b<1048576?(b/1024).toFixed(0)+" KB":(b/1048576).toFixed(1)+" MB"}
 function fIcon(a){var t=a.tipo||"";return /^image\//.test(t)?"🖼️":/pdf/.test(t)?"📕":/sheet|excel|csv/.test(t)?"📊":/word|document|text/.test(t)?"📄":"📎"}
 function fcat(k){for(var i=0;i<FCATS.length;i++)if(FCATS[i][0]===k)return FCATS[i][1];return "Document"}
+/* ---- v1.66: split by days, deposit, chores, map ---- */
+var dyOn=false,dyTot=30,dyD={};
+function dyShares(){var d=snapDiv();Array.prototype.forEach.call(document.querySelectorAll("[data-dys]"),function(el){var v=d[el.getAttribute("data-dys")];el.textContent=v?(Math.round(v*1000)/10)+"%":"0%"})}
+function dyHtml(){if(!dyOn)return "";var ppl=spPeople();
+  return '<div class="card" style="margin-top:8px"><div class="mut" style="margin-bottom:8px">Everyone pays their normal share by default. Only change the days of the person who stayed fewer days: they pay in proportion.</div><div class="pr"><span class="pr-n">Days in the bill period</span><input class="mini" id="dy_tot" inputmode="numeric" value="'+dyTot+'"></div>'+ppl.map(function(p){var v=dyD[p.id];return '<div class="pr"><span class="pr-n">'+esc(p.nome)+'</span><span class="mut" data-dys="'+esc(p.id)+'"></span><input class="mini" data-dy="'+esc(p.id)+'" inputmode="numeric" placeholder="'+dyTot+'" value="'+(v===undefined?"":esc(String(v)))+'"></div>'}).join("")+'<div class="mut" style="margin-top:8px">Leave a person empty for the full period.</div></div>'}
+function dyPaint(cb){var b=$("dy_box");if(!b)return;b.innerHTML=dyHtml();var bt=$("dy_b");if(bt)bt.className="chip"+(dyOn?" on":"");if(!dyOn)return;
+  var t=$("dy_tot");t.oninput=function(){dyTot=Math.max(1,Math.min(366,parseInt(t.value,10)||1));Array.prototype.forEach.call(b.querySelectorAll("[data-dy]"),function(i){i.placeholder=dyTot});dyShares();cb()};
+  Array.prototype.forEach.call(b.querySelectorAll("[data-dy]"),function(i){i.oninput=function(){var id=i.getAttribute("data-dy"),s=i.value.trim();if(s==="")delete dyD[id];else dyD[id]=Math.max(0,parseInt(s,10)||0);dyShares();cb()}});dyShares()}
+function dyBind(cb){var bt=$("dy_b");if(bt)bt.onclick=function(){dyOn=!dyOn;dyPaint(cb);cb()};dyPaint(cb)}
+
+function depGet(){var d=cfg.dep||{};return{total:+d.total||0,note:d.note||"",paid:d.paid||{}}}
+function depSave(d){cfg.dep=d;saveCfg()}
+function depHtml(){var d=depGet(),act=cfg.pessoas.filter(function(p){return p.ativo!==false});
+  return '<div class="dh">Deposit</div><div class="card"><div class="mut" style="margin-bottom:8px">The security deposit of the house and what each person put in, so the refund can be split fairly when someone leaves.</div><label style="margin-top:0">Total deposit ('+esc(cfg.cur)+')</label><input id="dp_t" inputmode="decimal" placeholder="0.00" value="'+(d.total?esc((d.total/100).toFixed(2)):"")+'"><label>Held by / notes</label><input id="dp_n" maxlength="80" placeholder="e.g. Landlord, RTB number" value="'+esc(d.note)+'"><label>What each person put in</label>'+act.map(function(p){var v=d.paid[p.id];return '<div class="pr">'+avk(gkey(p.id))+'<span class="pr-n">'+esc(p.nome)+'</span><input class="mini" data-dpp="'+esc(p.id)+'" inputmode="decimal" placeholder="0.00" value="'+(v?esc((v/100).toFixed(2)):"")+'"></div>'}).join("")+'<div class="row" style="margin-top:10px"><button class="sm" id="dp_f" type="button">Fill by shares</button></div><div class="mut" id="dp_s" style="margin-top:8px"></div><label>If we get back… ('+esc(cfg.cur)+')</label><input id="dp_r" inputmode="decimal" placeholder="Amount returned after deductions"><div class="mut" id="dp_o" style="margin-top:6px"></div></div>'}
+function depInfo(){var d=depGet(),act=cfg.pessoas.filter(function(p){return p.ativo!==false}),s=0;act.forEach(function(p){s+=d.paid[p.id]||0});
+  var el=$("dp_s");if(el)el.textContent=!d.total&&!s?"":"Put in: "+fmt(s)+(d.total?" of "+fmt(d.total)+(s<d.total?" · missing "+fmt(d.total-s):s>d.total?" · "+fmt(s-d.total)+" more than the total":" ✓"):"");
+  var ro=$("dp_o"),ri=$("dp_r");if(!ro||!ri)return;var r=toCents(ri.value);
+  if(r<=0){ro.textContent="";return}
+  var sp=0,w={};act.forEach(function(p){w[p.id]=s>0?(d.paid[p.id]||0):p.pct;sp+=w[p.id]});
+  ro.innerHTML=sp>0?act.map(function(p){return esc(p.nome)+': <b>'+fmt(Math.round(r*w[p.id]/sp))+'</b>'}).join("<br>")+'<br><span class="mut">Split by what each person put in.</span>':""}
+function depBind(each){
+  var ti=$("dp_t");if(!ti)return;
+  ti.onchange=function(){var d=depGet();d.total=toCents(ti.value);depSave(d);depInfo()};
+  $("dp_n").onchange=function(){var d=depGet();d.note=this.value.trim().slice(0,80);depSave(d)};
+  each("[data-dpp]",function(i){i.onchange=function(){var d=depGet();d.paid[i.getAttribute("data-dpp")]=toCents(i.value);depSave(d);depInfo()}});
+  $("dp_f").onclick=function(){var d=depGet();if(!d.total){toast("Enter the total deposit first");return}var act=cfg.pessoas.filter(function(p){return p.ativo!==false&&p.pct>0}),s=act.reduce(function(t,p){return t+p.pct},0),acc=0;d.paid={};act.forEach(function(p,i){var a=i===act.length-1?d.total-acc:Math.round(d.total*p.pct/s);d.paid[p.id]=a;acc+=a});depSave(d);render()};
+  $("dp_r").oninput=depInfo;depInfo()}
+
+var chOrd=null;
+function chDays(a,b){var x=a.split("-"),y=b.split("-");return Math.round((Date.UTC(+y[0],+y[1]-1,+y[2])-Date.UTC(+x[0],+x[1]-1,+x[2]))/864e5)}
+function chAdd(s,n){var x=s.split("-"),d=new Date(Date.UTC(+x[0],+x[1]-1,+x[2]+n));return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate())}
+function chCur(c){var ord=(c.ord||[]).filter(function(id){return P(id)&&P(id).ativo!==false});if(!ord.length)return null;var ev=Math.max(1,+c.ev||7),dd=chDays(c.st,today()),i=Math.max(0,Math.floor(dd/ev));return{i:i,pid:ord[i%ord.length],nx:ord[(i+1)%ord.length],end:chAdd(c.st,(i+1)*ev),started:dd>=0,start:chAdd(c.st,i*ev)}}
+function chMine(){return (cfg.chores||[]).filter(function(c){var s=chCur(c);return s&&s.started&&me&&s.pid===me&&!(c.dn&&c.dn[s.i])}).length}
+var CHE=[[1,"Every day"],[7,"Every week"],[14,"Every 2 weeks"],[30,"Every month"]];
+function viewTarefas(){var cs=cfg.chores||[],act=cfg.pessoas.filter(function(p){return p.ativo!==false}),mine=chMine();
+  if(!chOrd)chOrd=act.map(function(p){return p.id});chOrd=chOrd.filter(function(id){return P(id)&&P(id).ativo!==false});
+  var h='<div class="hero"><div class="mut">🧹 Chores</div><div class="big2">'+(mine?mine+(mine===1?" chore is":" chores are")+" yours":cs.length?"Nothing for you right now 🎉":"No chores yet")+'</div><div class="mut">Tasks rotate between the people of the house.</div></div>';
+  if(cs.length)h+='<div class="lst">'+cs.map(function(c,i){var s=chCur(c);if(!s)return '<div class="rw"><div class="rw-m"><span class="ci" style="--c:var(--ac)">🧹</span><div class="rw-t"><div class="hd">'+esc(c.n)+'</div><div class="mut">No active people in this chore.</div></div><button class="sm" data-chr="'+i+'">Remove</button></div></div>';
+    var dn=c.dn&&c.dn[s.i],isMe=me&&s.pid===me;
+    return '<div class="rw"><div class="rw-m"><span class="ci" style="--c:var(--ac)">🧹</span><div class="rw-t"><div class="hd">'+esc(c.n)+'</div><div class="mut">'+(s.started?'Now: <b'+(isMe?' class="pos"':'')+'>'+esc(P(s.pid).nome)+'</b> · until '+esc(br(s.end))+' · next: '+esc(P(s.nx).nome):'Starts '+esc(br(c.st))+' with <b>'+esc(P(s.pid).nome)+'</b>')+(dn?' · ✓ done'+(P(dn)?' by '+esc(P(dn).nome):''):'')+'</div></div>'+(s.started&&!dn?'<button class="sm go" data-chd="'+i+'">Done</button>':'')+'<button class="sm" data-chr="'+i+'" aria-label="Remove">✕</button></div></div>'}).join("")+'</div>';
+  h+='<div class="dh">New chore</div><div class="card"><input id="ch_n" maxlength="40" placeholder="e.g. Take the bins out"><div class="row" style="margin-top:8px"><select id="ch_e">'+CHE.map(function(e){return '<option value="'+e[0]+'"'+(e[0]===7?" selected":"")+'>'+e[1]+'</option>'}).join("")+'</select><input id="ch_s" type="date" value="'+today()+'"></div><label>Who takes turns (tap in order)</label><div class="chips">'+act.map(function(p){var k=chOrd.indexOf(p.id);return '<button type="button" class="chip'+(k>-1?" on":"")+'" data-cho="'+esc(p.id)+'">'+(k>-1?(k+1)+'. ':'')+esc(p.nome)+'</button>'}).join("")+'</div><button class="btn" id="ch_add">Add chore</button></div>';
+  return h}
+function chBind(each){
+  each("[data-cho]",function(b){b.onclick=function(){var id=b.getAttribute("data-cho"),k=chOrd.indexOf(id);if(k>-1){if(chOrd.length<=1)return;chOrd.splice(k,1)}else chOrd.push(id);render()}});
+  each("[data-chd]",function(b){b.onclick=function(){var c=cfg.chores[+b.getAttribute("data-chd")];if(!c)return;var s=chCur(c);if(!s)return;c.dn=c.dn||{};c.dn[s.i]=me||s.pid;var ks=Object.keys(c.dn).map(Number).sort(function(a,b2){return a-b2});while(ks.length>12)delete c.dn[ks.shift()];saveCfg();toast("Done ✅");render()}});
+  each("[data-chr]",function(b){b.onclick=function(){var i=+b.getAttribute("data-chr"),c=cfg.chores[i];if(!c||!confirm("Remove the chore "+c.n+"?"))return;cfg.chores.splice(i,1);saveCfg();render()}});
+  var a=$("ch_add");if(a)a.onclick=function(){var n=$("ch_n").value.trim().slice(0,40);if(!n){toast("Name the chore first");return}
+    cfg.chores=(cfg.chores||[]).concat([{id:"c"+Date.now(),n:n,ev:+$("ch_e").value||7,st:$("ch_s").value||today(),ord:chOrd.slice(),dn:{}}]).slice(0,60);saveCfg();toast("Chore added ✅");render()}}
+
+var MPC=[["mkt","🛒","Market"],["rest","🍽️","Restaurant"],["cafe","☕","Café"],["bar","🍺","Bar / pub"],["fun","🎡","Leisure"],["sight","🏛️","Sightseeing"],["shop","🛍️","Shop"],["health","🏥","Health"],["serv","🛠️","Services"],["trans","🚌","Transport"],["other","📍","Other"]],
+  mpCasa=[],mpVer=[],mpCat="all",mpVis="all",mpV=null,mpMe=null,mpNear=false,mpDraft=null,mpPick=false,mpFit=true,mpSel="",mpAuto=true,mpN=0;
+function mpCo(k){for(var i=0;i<MPC.length;i++)if(MPC[i][0]===k)return MPC[i];return MPC[MPC.length-1]}
+function mpAll(){var m={};mpCasa.concat(mpVer).forEach(function(a){m[a.id]=a});return Object.keys(m).map(function(k){return m[k]})}
+function mpKind(p){return p.escopo==="casa"?"casa":p.dono===myEmail()?"meus":"comigo"}
+function mpFilt(){return mpAll().filter(function(p){return (mpCat==="all"||p.cat===mpCat)&&(mpVis==="all"||mpKind(p)===mpVis)})}
+function mpWho(e){var v=(acesso.vinculos||[]).filter(function(x){return x.email===e})[0];return v?((P(v.pid)||{}).nome||v.nome||e):e}
+function mpVisTxt(p){if(p.escopo==="casa")return "🏠 Whole house";var o=(p.ver||[]).filter(function(e){return e!==p.dono});if(!o.length)return p.dono===myEmail()?"🔒 Only you":"🔒 Private";return "👥 "+(p.dono===myEmail()?"You":mpWho(p.dono))+(o.length?" + "+o.map(function(e){return e===myEmail()?"you":mpWho(e)}).join(", "):"")}
+function mpDist(p){if(!mpMe||p.lat==null)return null;var r=Math.PI/180,dl=(p.lat-mpMe.lat)*r,dg=(p.lng-mpMe.lng)*r,a=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(mpMe.lat*r)*Math.cos(p.lat*r)*Math.sin(dg/2)*Math.sin(dg/2);return 12742*Math.asin(Math.sqrt(a))}
+function mpDs(k){return k<1?(Math.round(k*10)*100)+" m":(k<10?k.toFixed(1):Math.round(k))+" km"}
+function mpQ(p){return p.lat!=null?p.lat+","+p.lng:encodeURIComponent((p.n+" "+(p.end||"")).trim())}
+function mpOpenUrl(p){if(p.url&&/^https:\/\//i.test(p.url))return p.url;return "https://www.google.com/maps/search/?api=1&query="+mpQ(p)}
+function mpDirUrl(p){return "https://www.google.com/maps/dir/?api=1&destination="+mpQ(p)}
+function mpParse(s){s=String(s||"").trim();var o={url:"",end:"",lat:null,lng:null,nm:""},m;
+  if(/^https:\/\//i.test(s)){o.url=s.slice(0,500);
+    m=s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||s.match(/[?&](?:q|query|ll|destination|center)=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/i);
+    if(m){o.lat=+m[1];o.lng=+m[2]}
+    m=s.match(/\/maps\/place\/([^\/@?]+)/);if(m){try{o.nm=decodeURIComponent(m[1].replace(/\+/g," ")).slice(0,80)}catch(e){}}}
+  else o.end=s.slice(0,160);
+  if(o.lat!=null&&(Math.abs(o.lat)>90||Math.abs(o.lng)>180)){o.lat=null;o.lng=null}
+  return o}
+function mpProj(lat,lng,z){var s=256*Math.pow(2,z),sn=Math.sin(Math.max(-85,Math.min(85,lat))*Math.PI/180);return{x:(lng+180)/360*s,y:(0.5-Math.log((1+sn)/(1-sn))/(4*Math.PI))*s}}
+function mpUnproj(x,y,z){var s=256*Math.pow(2,z),n=Math.PI-2*Math.PI*y/s;return{lat:180/Math.PI*Math.atan(0.5*(Math.exp(n)-Math.exp(-n))),lng:x/s*360-180}}
+function mpFitView(l,W,H){
+  if(!l.length)return mpMe?{lat:mpMe.lat,lng:mpMe.lng,z:14}:{lat:53.3498,lng:-6.2603,z:11};
+  var a=l.map(function(p){return p.lat}),b=l.map(function(p){return p.lng}),mn=Math.min.apply(null,a),mx=Math.max.apply(null,a),ml=Math.min.apply(null,b),xl=Math.max.apply(null,b),z,p1,p2;
+  for(z=16;z>2;z--){p1=mpProj(mx,ml,z);p2=mpProj(mn,xl,z);if(p2.x-p1.x<=W-80&&p2.y-p1.y<=H-80)break}
+  if(l.length===1)z=Math.min(z,15);p1=mpProj(mx,ml,z);p2=mpProj(mn,xl,z);var c=mpUnproj((p1.x+p2.x)/2,(p1.y+p2.y)/2,z);return{lat:c.lat,lng:c.lng,z:z}}
+function mpDraw(box,l){var W=box.clientWidth||320,H=box.clientHeight||290,z=mpV.z,c=mpProj(mpV.lat,mpV.lng,z),tx=c.x-W/2,ty=c.y-H/2,n=Math.pow(2,z),h="",x,y;
+  for(x=Math.floor(tx/256);x<=Math.floor((tx+W)/256);x++)for(y=Math.floor(ty/256);y<=Math.floor((ty+H)/256);y++){if(y<0||y>=n)continue;h+='<img class="mpt" alt="" draggable="false" src="https://tile.openstreetmap.org/'+z+'/'+(((x%n)+n)%n)+'/'+y+'.png" style="left:'+Math.round(x*256-tx)+'px;top:'+Math.round(y*256-ty)+'px">'}
+  l.forEach(function(p){var q=mpProj(p.lat,p.lng,z);h+='<button type="button" class="mpin'+(mpSel===p.id?" on":"")+'" data-mpo="'+esc(p.id)+'" aria-label="'+esc(p.n)+'" style="left:'+Math.round(q.x-tx)+'px;top:'+Math.round(q.y-ty)+'px">'+mpCo(p.cat)[1]+'</button>'});
+  if(mpMe){var q2=mpProj(mpMe.lat,mpMe.lng,z);h+='<i class="mpme" style="left:'+Math.round(q2.x-tx)+'px;top:'+Math.round(q2.y-ty)+'px"></i>'}
+  box.innerHTML='<div class="mpl">'+h+'</div><div class="mpc"><button type="button" data-mz="1" aria-label="Zoom in">＋</button><button type="button" data-mz="-1" aria-label="Zoom out">－</button><button type="button" data-mz="0" aria-label="Show all">◎</button></div><a class="mpa" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>'}
+function mpInit(box){
+  var l=mpFilt().filter(function(p){return p.lat!=null});
+  if(!mpV||mpFit||(mpAuto&&mpN!==l.length)){mpFit=false;mpAuto=true;mpN=l.length;mpV=mpFitView(l,box.clientWidth||320,box.clientHeight||290)}
+  mpDraw(box,l);
+  var sx=0,sy=0,dx=0,dy=0,dr=false,mv=false;
+  box.onpointerdown=function(e){if(e.target.closest&&e.target.closest(".mpc"))return;dr=true;mv=false;sx=e.clientX;sy=e.clientY;dx=0;dy=0};
+  box.onpointermove=function(e){if(!dr)return;dx=e.clientX-sx;dy=e.clientY-sy;if(Math.abs(dx)+Math.abs(dy)>6)mv=true;if(mv){var ly=box.querySelector(".mpl");if(ly)ly.style.transform="translate("+dx+"px,"+dy+"px)"}};
+  var up=function(e){if(!dr)return;dr=false;
+    if(mv){var c=mpProj(mpV.lat,mpV.lng,mpV.z),u=mpUnproj(c.x-dx,c.y-dy,mpV.z);mpV.lat=Math.max(-80,Math.min(80,u.lat));mpV.lng=u.lng;mpAuto=false;mpDraw(box,l);return}
+    var pin=e.target.closest&&e.target.closest("[data-mpo]");
+    if(mpPick){var r=box.getBoundingClientRect(),W=box.clientWidth||320,H=box.clientHeight||290,c2=mpProj(mpV.lat,mpV.lng,mpV.z),q=mpUnproj(c2.x-W/2+(e.clientX-r.left),c2.y-H/2+(e.clientY-r.top),mpV.z);
+      if(mpDraft){mpDraft.lat=q.lat;mpDraft.lng=q.lng}mpPick=false;render();mpForm(mpDraft?mpDraft.id:"");return}
+    if(pin)mpSheet(pin.getAttribute("data-mpo"))};
+  box.onpointerup=up;box.onpointercancel=function(){dr=false;var ly=box.querySelector(".mpl");if(ly)ly.style.transform=""};
+  box.onclick=function(e){var z=e.target.closest&&e.target.closest("[data-mz]");if(!z)return;var d=+z.getAttribute("data-mz");if(d===0){mpAuto=true;mpV=mpFitView(l,box.clientWidth||320,box.clientHeight||290)}else mpAuto=false,mpV.z=Math.max(2,Math.min(18,mpV.z+d));mpDraw(box,l)};
+  box.onwheel=function(e){e.preventDefault();mpAuto=false;mpV.z=Math.max(2,Math.min(18,mpV.z+(e.deltaY<0?1:-1)));mpDraw(box,l)}}
+function mpLocate(cb){if(!navigator.geolocation){toast("Location isn't available on this device");return}toast("Getting your location…");
+  navigator.geolocation.getCurrentPosition(function(p){mpMe={lat:p.coords.latitude,lng:p.coords.longitude};cb(mpMe)},function(){toast("Couldn't get your location. Check the permission.")},{enableHighAccuracy:true,timeout:15000,maximumAge:60000})}
+function viewMapa(){
+  if(!db||!user)return '<div class="card empty">The map needs a connection. Sign in to save places.</div>';
+  var all=mpAll(),l=mpFilt(),em=myEmail(),cnt={all:0,casa:0,meus:0,comigo:0},cc={};
+  all.forEach(function(p){cnt.all++;cnt[mpKind(p)]++;cc[p.cat]=(cc[p.cat]||0)+1});
+  var h='<div class="hero"><div class="mut">🗺️ Map</div><div class="big2">'+all.length+(all.length===1?" place":" places")+' saved</div><div class="mut">Markets, restaurants, bars, leisure… share with the house, some people, or keep it to yourself.</div></div>';
+  if(mpPick)h+='<div class="card" style="border-color:var(--ac)"><div class="top"><div><b>📌 Tap the map to place the pin</b><div class="mut">Drag to move, use ＋ － to zoom.</div></div><button class="sm" id="mp_pc">Cancel</button></div></div>';
+  h+='<div class="mpw'+(mpPick?" pick":"")+'" id="mp_map"></div>';
+  h+='<div class="row" style="margin-bottom:12px"><button class="btn" data-mpadd="1" style="margin-top:0">＋ Add place</button><button class="btn alt" id="mp_near" style="margin-top:0">'+(mpMe?(mpNear?"✓ Near me":"📍 Sort by distance"):"📍 Near me")+'</button></div>';
+  h+='<div class="chips" style="margin-bottom:8px">'+[["all","📚 All"],["casa","🏠 House"],["meus","🔒 Mine"],["comigo","🤝 Shared with me"]].map(function(t){return '<button class="chip'+(mpVis===t[0]?" on":"")+'" data-mvis="'+t[0]+'">'+t[1]+' ('+cnt[t[0]]+')</button>'}).join("")+'</div>';
+  h+='<div class="chips scr"><button class="chip'+(mpCat==="all"?" on":"")+'" data-mcat="all">All</button>'+MPC.filter(function(c){return cc[c[0]]||mpCat===c[0]}).map(function(c){return '<button class="chip'+(mpCat===c[0]?" on":"")+'" data-mcat="'+c[0]+'">'+c[1]+' '+c[2]+' ('+(cc[c[0]]||0)+')</button>'}).join("")+'</div>';
+  if(mpNear&&mpMe)l=l.slice().sort(function(a,b){var x=mpDist(a),y=mpDist(b);return (x==null?1e9:x)-(y==null?1e9:y)});
+  else l=l.slice().sort(function(a,b){return String(a.n).localeCompare(String(b.n))});
+  if(!l.length)return h+'<div class="card empty">'+(all.length?"Nothing here with these filters.":"No places yet. Tap “Add place” to save the first one.")+'</div>';
+  return h+'<div class="lst">'+l.map(function(p){var d=mpDist(p),c=mpCo(p.cat);return '<div class="rw clk" data-mpo="'+esc(p.id)+'"><div class="rw-m"><span class="ci" style="--c:var(--ac)">'+c[1]+'</span><div class="rw-t"><div class="hd">'+esc(p.n)+'</div><div class="mut">'+esc(c[2])+(d!=null?' · '+mpDs(d):'')+(p.lat==null?' · no pin':'')+' · '+esc(mpVisTxt(p))+'</div></div><span class="chev">›</span></div></div>'}).join("")+'</div>'}
+function mpSheet(id){var p=mpAll().filter(function(x){return x.id===id})[0];if(!p)return;mpSel=id;var c=mpCo(p.cat),d=mpDist(p),own=p.dono===myEmail();
+  openSheet('<div class="sh-h"><span class="ci xl" style="--c:var(--ac)">'+c[1]+'</span><div><div class="mut">'+esc(c[2])+'</div><div class="hd" style="font-size:17px">'+esc(p.n)+'</div></div></div>'
+    +'<div class="kvs">'+(p.end?'<div><span>Address</span><b>'+esc(p.end)+'</b></div>':'')+(d!=null?'<div><span>Distance</span><b>'+mpDs(d)+'</b></div>':'')+'<div><span>Visible to</span><b>'+esc(mpVisTxt(p))+'</b></div><div><span>Added by</span><b>'+esc(p.donoNome||mpWho(p.dono))+'</b></div>'+(p.nota?'<div><span>Note</span><b>'+esc(p.nota)+'</b></div>':'')+'</div>'
+    +'<a class="btn" href="'+esc(mpOpenUrl(p))+'" target="_blank" rel="noopener" style="margin-top:0">🗺️ Open in Google Maps</a><a class="btn alt" href="'+esc(mpDirUrl(p))+'" target="_blank" rel="noopener">🧭 Directions</a>'
+    +'<div class="row" style="margin-top:10px"><button class="sm" data-x="shr">📤 Share</button>'+(p.lat!=null?'<button class="sm" data-x="foc">🎯 Show on map</button>':'')+(own?'<button class="sm" data-x="edt">✏️ Edit</button><button class="sm" data-x="del">🗑️ Delete</button>':'')+'</div>',function(o){
+    var q=function(k){return o.querySelector('[data-x="'+k+'"]')};
+    q("shr").onclick=function(){var u=mpOpenUrl(p),t=p.n+(p.end?" · "+p.end:"");if(navigator.share)navigator.share({title:p.n,text:t,url:u}).catch(function(){});else if(navigator.clipboard){navigator.clipboard.writeText(t+"\n"+u).then(function(){toast("Link copied")}).catch(function(){})}};
+    var f=q("foc");if(f)f.onclick=function(){closeSheet();mpAuto=false;mpV={lat:p.lat,lng:p.lng,z:16};render();window.scrollTo(0,0)};
+    var e=q("edt");if(e)e.onclick=function(){mpDraft=null;mpForm(id)};
+    var x=q("del");if(x)x.onclick=function(){if(!confirm("Delete "+p.n+"?"))return;closeSheet();db.collection("lugares").doc(id).delete().then(function(){logAct("lugar_apagado",p.escopo==="casa"?p.n:"private place");toast("Place deleted")}).catch(function(){toast("You don't have permission.")})}})}
+function mpForm(id){
+  if(!mpDraft){var p=id&&mpAll().filter(function(x){return x.id===id})[0];
+    mpDraft=p?{id:p.id,n:p.n,cat:p.cat||"other",end:p.url||p.end||"",lat:p.lat==null?null:p.lat,lng:p.lng==null?null:p.lng,note:p.nota||"",vis:p.escopo==="casa"?"casa":((p.ver||[]).length>1?"sel":"me"),sh:(p.ver||[]).filter(function(e){return e!==p.dono}),criado:p.criado}:{id:"",n:"",cat:"mkt",end:"",lat:null,lng:null,note:"",vis:"casa",sh:[]}}
+  var d=mpDraft,tg=shareTargets();
+  openSheet('<div class="sh-h"><span class="ci xl" style="--c:var(--ac)">'+mpCo(d.cat)[1]+'</span><div><div class="mut">'+(d.id?"Edit place":"New place")+'</div><div class="hd" style="font-size:17px">Save a place</div></div></div>'
+    +'<label style="margin-top:0">Name</label><input id="mf_n" maxlength="80" placeholder="e.g. Lidl Parnell St" value="'+esc(d.n)+'">'
+    +'<label>Type</label><div class="chips">'+MPC.map(function(c){return '<button type="button" class="chip'+(d.cat===c[0]?" on":"")+'" data-mc="'+c[0]+'">'+c[1]+' '+c[2]+'</button>'}).join("")+'</div>'
+    +'<label>Address or Google Maps link</label><input id="mf_e" maxlength="500" placeholder="Paste a Google Maps link or type the address" value="'+esc(d.end)+'">'
+    +'<div class="row" style="margin-top:8px"><button type="button" class="sm" id="mf_gps">📍 Use my location</button><button type="button" class="sm" id="mf_pick">📌 Choose on the map</button></div>'
+    +'<div class="mut" style="margin-top:6px">'+(d.lat!=null?'📍 Pin set ('+d.lat.toFixed(4)+', '+d.lng.toFixed(4)+') <button class="lnk" id="mf_cl" type="button">remove</button>':'No pin yet. A Google Maps link with coordinates places the pin by itself; otherwise use one of the buttons above.')+'</div>'
+    +'<label>Note (optional)</label><textarea id="mf_t" rows="2" maxlength="400" placeholder="Opening hours, what to order…">'+esc(d.note)+'</textarea>'
+    +'<label>Who can see it</label><div class="chips">'+[["casa","🏠 Whole house"],["sel","👥 Choose people"],["me","🔒 Only me"]].map(function(v){return '<button type="button" class="chip'+(d.vis===v[0]?" on":"")+'" data-mv="'+v[0]+'">'+v[1]+'</button>'}).join("")+'</div>'
+    +(d.vis==="sel"?'<div class="chips" style="margin-top:8px">'+(tg.length?tg.map(function(t){return '<button type="button" class="chip'+(d.sh.indexOf(t.email)>-1?" on":"")+'" data-msh="'+esc(t.email)+'">'+esc(t.nome)+'</button>'}).join(""):'<span class="mut">Nobody else is in this house yet.</span>')+'</div>':'')
+    +'<button class="btn" id="mf_s">Save</button>',function(o){
+    var q=function(s){return o.querySelector(s)},qa=function(s,f){Array.prototype.forEach.call(o.querySelectorAll(s),f)};
+    q("#mf_n").oninput=function(){d.n=this.value};q("#mf_e").oninput=function(){d.end=this.value};q("#mf_t").oninput=function(){d.note=this.value};
+    qa("[data-mc]",function(b){b.onclick=function(){d.cat=b.getAttribute("data-mc");mpForm(d.id)}});
+    qa("[data-mv]",function(b){b.onclick=function(){d.vis=b.getAttribute("data-mv");mpForm(d.id)}});
+    qa("[data-msh]",function(b){b.onclick=function(){var e=b.getAttribute("data-msh"),i=d.sh.indexOf(e);if(i>-1)d.sh.splice(i,1);else d.sh.push(e);b.className="chip"+(i>-1?"":" on")}});
+    q("#mf_gps").onclick=function(){mpLocate(function(m){d.lat=m.lat;d.lng=m.lng;mpForm(d.id)})};
+    q("#mf_pick").onclick=function(){mpPick=true;closeSheet();mpFit=false;mpAuto=false;if(d.lat!=null)mpV={lat:d.lat,lng:d.lng,z:15};render();window.scrollTo(0,0)};
+    var cl=q("#mf_cl");if(cl)cl.onclick=function(){d.lat=null;d.lng=null;mpForm(d.id)};
+    q("#mf_s").onclick=function(){var o2=mpParse(d.end),name=(d.n||"").trim()||o2.nm;if(!name){toast("Give the place a name");return}
+      var em=myEmail(),lat=d.lat!=null?d.lat:o2.lat,lng=d.lat!=null?d.lng:o2.lng,ver=[em].concat(d.vis==="sel"?d.sh.filter(function(x){return x!==em}):[]);
+      var doc={n:name.slice(0,80),cat:d.cat,end:o2.end,url:o2.url,nota:(d.note||"").trim().slice(0,400),escopo:d.vis==="casa"?"casa":"priv",ver:ver,dono:em,donoNome:(P(me)?P(me).nome:firstName()).slice(0,60),criado:d.criado||Date.now()};
+      if(lat!=null){doc.lat=Math.round(lat*1e6)/1e6;doc.lng=Math.round(lng*1e6)/1e6}
+      var col=db.collection("lugares"),pr=d.id?col.doc(d.id).set(doc):col.add(doc);
+      pr.then(function(){logAct(d.id?"lugar_editado":"lugar_novo",doc.escopo==="casa"?doc.n:"private place");mpDraft=null;closeSheet();if(doc.lat!=null&&!d.id){mpAuto=false;mpV={lat:doc.lat,lng:doc.lng,z:15}}toast("Place saved ✅");render()}).catch(function(){toast("Couldn't save. Check your connection and permission.")})}})}
+function extBind(each){
+  var mb=$("mp_map");if(mb)mpInit(mb);
+  each("[data-mpadd]",function(b){b.onclick=function(){mpDraft=null;mpForm("")}});
+  each("[data-mpo]",function(b){if(b.className.indexOf("rw")<0)return;b.onclick=function(){mpSheet(b.getAttribute("data-mpo"))}});
+  each("[data-mcat]",function(b){b.onclick=function(){mpCat=b.getAttribute("data-mcat");mpFit=true;render()}});
+  each("[data-mvis]",function(b){b.onclick=function(){mpVis=b.getAttribute("data-mvis");mpFit=true;render()}});
+  var nr=$("mp_near");if(nr)nr.onclick=function(){if(mpMe&&mpNear){mpNear=false;render();return}mpLocate(function(){mpNear=true;mpFit=true;render()})};
+  var pc=$("mp_pc");if(pc)pc.onclick=function(){mpPick=false;render();if(mpDraft)mpForm(mpDraft.id)};
+  chBind(each);depBind(each)}
 function shareTargets(){return (acesso.vinculos||[]).filter(function(v){return v.email!==myEmail()}).map(function(v){return{email:v.email,nome:(P(v.pid)||{}).nome||v.nome||v.email}})}
 function b64of(blob){return new Promise(function(ok,err){var r=new FileReader();r.onload=function(){var x=String(r.result);ok(x.slice(x.indexOf(",")+1))};r.onerror=function(){err(r.error)};r.readAsDataURL(blob)})}
 function shrink(file){return new Promise(function(res){
@@ -268,7 +430,7 @@ function viewNova(){
   var sb=topLocs().map(function(s){return '<button class="chip sm2" data-st="'+s+'">'+s+'</button>'}).join("");
   var allOn=gs.length>1&&whos.length===gs.length;
   return '<div class="card">'+(ed?'<div class="top" style="margin-bottom:4px"><span class="badge">Editing</span><button class="sm" id="f_c">Cancel</button></div>':'')+'<div class="mut" style="text-align:center;margin-top:4px">Amount'+hq("amount")+'</div><div class="amt-in"><span>'+esc(cfg.cur)+'</span><input id="f_v" inputmode="decimal" placeholder="0.00" value="'+(ed?esc((ed.valor/100).toFixed(2)):pre?esc((pre.valor/100).toFixed(2)):"")+'"></div>'+
-  '<label style="margin-top:6px">Who paid'+hq("paid")+'</label><div class="who">'+wb+'</div>'+(gs.length>1?'<div class="chips" style="margin-top:8px"><button type="button" class="chip'+(allOn?" on":"")+'" id="w_all">Everyone paid (already split)</button></div>':'')+'<div class="mut hint">Tap more than one person if the bill was already split when you paid. '+hq("allpaid")+'</div><div id="pay_box">'+payBoxHtml()+'</div>'+(ed?'':ptHtml+'<div class="chips" style="margin-top:10px"><button type="button" class="chip'+(sopen?" on":"")+'" id="sp_t">🧾 Split by item</button></div><div id="sp_box">'+splitHtml()+'</div>')+
+  '<label style="margin-top:6px">Who paid'+hq("paid")+'</label><div class="who">'+wb+'</div>'+(gs.length>1?'<div class="chips" style="margin-top:8px"><button type="button" class="chip'+(allOn?" on":"")+'" id="w_all">Everyone paid (already split)</button></div>':'')+'<div class="mut hint">Tap more than one person if the bill was already split when you paid. '+hq("allpaid")+'</div><div id="pay_box">'+payBoxHtml()+'</div>'+(ed?'':ptHtml+'<div class="chips" style="margin-top:10px"><button type="button" class="chip'+(sopen?" on":"")+'" id="sp_t">🧾 Split by item</button><button type="button" class="chip'+(dyOn?" on":"")+'" id="dy_b">📅 Split by days</button></div><div id="sp_box">'+splitHtml()+'</div><div id="dy_box"></div>')+
   '<label>Category'+hq("cat")+'</label><button class="selrow" id="cat_pick" type="button">'+catRow()+'</button>'+
   '<label>Place'+hq("place")+'</label><input id="f_l" list="dl" placeholder="e.g. Lidl, Tesco, Electric Ireland" value="'+(ed?esc(ed.local||""):pre?esc(pre.local):"")+'"><datalist id="dl">'+dl+'</datalist><div class="chips" style="margin-top:6px">'+sb+'</div>'+
   '<label>What was bought'+hq("items")+'</label><textarea id="f_i" rows="3" placeholder="Meat, rice, vegetables">'+(ed?esc(ed.itens||""):pre?esc(pre.itens):"")+'</textarea>'+'<label>Date'+hq("date")+'</label><input id="f_d" type="date" value="'+(ed?esc(ed.data||today()):today())+'">'+'<label>Trip or event (optional)</label><input id="f_t" list="vl" maxlength="40" placeholder="e.g. Dublin weekend" value="'+esc(ed?(ed.viag||""):(preViag||""))+'"><datalist id="vl">'+vgNames().map(function(n){return '<option value="'+esc(n)+'">'}).join("")+'</datalist>'+(db&&user&&!ed?'<label>Receipt (optional)</label>'+fpick("f_r",false,"rcp")+'':'')+
@@ -869,7 +1031,7 @@ function tgSet(b,o){var bd=b.nextElementSibling;b.classList.toggle("open",o);b.s
 function tgFlip(b){var mg=b.hasAttribute("data-mg"),k=b.getAttribute(mg?"data-mg":"data-tg"),o=b.getAttribute("aria-expanded")!=="true";(mg?mOpen:tgOpen)[k]=o;uiSave();tgSet(b,o)}
 document.addEventListener("click",function(e){var b=e.target&&e.target.closest?e.target.closest("[data-tg],[data-mg]"):null;if(b){e.preventDefault();tgFlip(b)}});
 var QA=[["shop","🛒","Shopping"],["cal","📅","Calendar"],["fixas","🔁","Bills"],["travel","✈️","Travel"],["fx","💱","Currency"],["arq","📁","Files"],
-["div","⚖️","Split"],["cobr","🔔","Who owes"],["ov","📈","Overview"],["orc","🎯","Limits"],["gast","📊","History"],["cmp","🔀","Compare"],["viag","🧳","Trip costs"],
+["mapa","🗺️","Map"],["tarefas","🧹","Chores"],["div","⚖️","Split"],["cobr","🔔","Who owes"],["ov","📈","Overview"],["orc","🎯","Limits"],["gast","📊","History"],["cmp","🔀","Compare"],["viag","🧳","Trip costs"],
 ["trp","🗓️","Trips"],["pais","🌍","Countries"],["plc","📍","Places"],["food","🍜","Food"],
 ["sal","💰","Salary"],["meta","🐷","Savings"],["env","💸","To Brazil"],["preco","🏷️","Prices"],["trans","🚌","Transport"],["docs","🪪","Documents"],["chk","✅","Checklist"],
 ["casa","🏠","My house"],["pessoas","👥","People"],["log","📜","Activity"],["perfil","🙂","Profile"],["tema","🎨","Theme"],["tut","📖","Tutorial"]],
@@ -1459,9 +1621,9 @@ function viewMais(){
   var grp=function(k,ic,t,sb,inner,b){var o=mOpen[k]===undefined?isDesk():!!mOpen[k];return '<div class="lst mgrp"><button type="button" class="mgh'+(o?' open':'')+'" data-mg="'+k+'" aria-expanded="'+o+'"><span class="mi-i">'+ic+'</span><span class="tt"><b>'+t+'</b><small>'+sb+'</small></span>'+(b?'<i class="bdg2">'+b+'</i>':'')+'<span class="chev">›</span></button>'+'<div class="tgb'+(o?' open':'')+'"'+(o?'':' inert')+'><div><div class="tgi">'+inner+'</div></div></div>'+'</div>'};
   return '<div class="msrch"><input id="m_q" type="search" autocomplete="off" placeholder="🔍 Search…" value="'+esc(mSrch)+'"></div><div class="card empty" id="m_qe" style="display:none">Nothing found.</div>'+(isAdm?'<div class="lst"><button class="mrow" data-adm="1"><span class="mi-i">🛠️</span><span class="mi-t"><b>Admin dashboard</b><small>Users, houses and messages</small></span><span class="chev">›</span></button></div>':'')
   +'<div class="mcols">'+grp("Money","💶","Money","Bills, overview, limits, history",it("fixas","🔁","Recurring bills","Rent, electricity, internet…",due||"")+it("ov","📈","Monthly overview","What is left each month, past and future","")+it("orc","🎯","Category limits","Warning when you get close","")+it("cobr","🔔","Who owes you","Send a friendly reminder","")+it("viag","🧳","Trips and events","Total and split for each trip","")+it("gast","📊","Spending history","Past months, summary and details","")+it("cmp","🔀","Compare months","See where spending went up or down",""),due||"")
-  +grp("House","🏠","House","My house, people, files, history",it("casa","🏠","My house",hs,vote||"")+it("pessoas","👥","People and shares",esc(act.map(function(p){return p.nome}).join(", ")),"")+it("arq","📁","Files","Household documents",arqAll().filter(function(a){return !a.trip}).length||"")+it("log","📜","History","Who changed what, and when","")+it("hist","🗑️","Bin","Deleted items you can restore",hist.length||""),vote||"")
+  +grp("House","🏠","House","My house, people, files, history",it("casa","🏠","My house",hs,vote||"")+it("pessoas","👥","People and shares",esc(act.map(function(p){return p.nome}).join(", ")),"")+it("tarefas","🧹","Chores",(cfg.chores||[]).length?cfg.chores.length+(cfg.chores.length===1?" chore":" chores"):"Rotate tasks between housemates",chMine()||"")+it("arq","📁","Files","Household documents",arqAll().filter(function(a){return !a.trip}).length||"")+it("log","📜","History","Who changed what, and when","")+it("hist","🗑️","Bin","Deleted items you can restore",hist.length||""),vote||"")
   +grp("SettlinginIreland","☘️","Settling in Ireland","Salary, transport, documents, currency",ieMaisRows(it),ieAlerts()||"")
-  +'<div class="lst msolo">'+it("travel","✈️","Travel",(ieGet().trp.length||ieGet().vis.length?ieGet().trp.length+" planned · "+ieGet().vis.length+" done · ":"")+"Trips, countries, places, photos, food","")+'</div>'
+  +'<div class="lst msolo">'+it("travel","✈️","Travel",(ieGet().trp.length||ieGet().vis.length?ieGet().trp.length+" planned · "+ieGet().vis.length+" done · ":"")+"Trips, countries, places, photos, food","")+it("mapa","🗺️","Map",(mpAll().length?mpAll().length+(mpAll().length===1?" place":" places")+" saved · ":"")+"Markets, restaurants, bars and more","")+'</div>'
   +grp("Me","🙂","Me","Profile, appearance, shortcuts, account",it("perfil","🙂","My profile","Name, photo, phone","")+'<button class="mrow" data-qedit="1"><span class="mi-i">⭐</span><span class="mi-t"><b>Home shortcuts</b><small>Choose the 6 shortcuts on your home screen</small></span><span class="chev">›</span></button>'+it("tema","🎨","Appearance",esc(th.n),"")+it("conta","⚙️","Account",db&&user?esc(user.email||""):"",""),"")
   +grp("App","📱","App","Backup, tutorial, share, support",it("bkp","💾","Backup","Download a copy of your data","")+it("tut","📖","Tutorial","How everything in the app works","")+'<button class="mrow" data-terms="1"><span class="mi-i">🔒</span><span class="mi-t"><b>Privacy and terms of use</b><small>Read them again</small></span><span class="chev">›</span></button><button class="mrow" data-sa="1"><span class="mi-i">📤</span><span class="mi-t"><b>Share the app</b><small>Send the link on WhatsApp or anywhere</small></span><span class="chev">›</span></button>'+it("msg","✉️","Message the admin","Questions, problems, ideas","")+it("doar","💚","Support the app","Optional donation · Pix or EUR",""),"")+'</div>';
 }
@@ -1505,7 +1667,7 @@ function casaHtml(){
 }
 function signOut(){var f=db.f;db.auth.signOut().then(function(){return f.terminate()}).then(function(){return f.clearPersistence()}).catch(function(){}).then(function(){try{sessionStorage.clear()}catch(e){}location.reload()})}
 /* ---- v1.10: divisao com aprovacao, historico, perfil, chat, mensagens ---- */
-var LAB={compra_nova:"🧾 New expense",compra_editada:"✏️ Expense edited",apagou_compra:"🗑️ Deleted expense",desfez_acerto:"↩️ Undid settlement",acerto_pago:"💸 Settlement paid",restaurou:"♻️ Restored",nota_nova:"📝 New notice",nota_feita:"✅ Notice done",nota_reaberta:"⬜ Notice reopened",nota_editada:"✏️ Notice edited",apagou_nota:"🗑️ Deleted notice",config:"⚙️ Settings changed",fixa_criada:"🔁 Recurring bill created",fixa_removida:"🗑️ Recurring bill removed",arquivo_enviado:"📁 File uploaded",arquivo_compartilhado:"🤝 File shared",arquivo_apagado:"🗑️ File deleted",aviso_fixado:"📌 Pinned notice",aviso_desafixado:"📍 Unpinned notice",desfez_lancamento:"↩️ Undid entry",divisao_proposta:"🗳️ New split proposed",divisao_aprovada:"👍 Split approved",divisao_recusada:"👎 Split declined",divisao_cancelada:"↩️ Split proposal withdrawn",divisao_alterada:"⚖️ Shares changed",membro_entrou:"➕ Joined the house",membro_saiu:"➖ Left the house",evento_novo:"📅 New event",evento_editado:"✏️ Event edited",evento_apagado:"🗑️ Event deleted",menu_salvo:"🍽️ Menu saved",lista_menu:"🛒 Menu added to the list"};
+var LAB={compra_nova:"🧾 New expense",compra_editada:"✏️ Expense edited",apagou_compra:"🗑️ Deleted expense",desfez_acerto:"↩️ Undid settlement",acerto_pago:"💸 Settlement paid",restaurou:"♻️ Restored",nota_nova:"📝 New notice",nota_feita:"✅ Notice done",nota_reaberta:"⬜ Notice reopened",nota_editada:"✏️ Notice edited",apagou_nota:"🗑️ Deleted notice",config:"⚙️ Settings changed",fixa_criada:"🔁 Recurring bill created",fixa_removida:"🗑️ Recurring bill removed",arquivo_enviado:"📁 File uploaded",arquivo_compartilhado:"🤝 File shared",arquivo_apagado:"🗑️ File deleted",aviso_fixado:"📌 Pinned notice",aviso_desafixado:"📍 Unpinned notice",desfez_lancamento:"↩️ Undid entry",divisao_proposta:"🗳️ New split proposed",divisao_aprovada:"👍 Split approved",divisao_recusada:"👎 Split declined",divisao_cancelada:"↩️ Split proposal withdrawn",divisao_alterada:"⚖️ Shares changed",membro_entrou:"➕ Joined the house",membro_saiu:"➖ Left the house",evento_novo:"📅 New event",evento_editado:"✏️ Event edited",evento_apagado:"🗑️ Event deleted",menu_salvo:"🍽️ Menu saved",lista_menu:"🛒 Menu added to the list",lugar_novo:"📍 New place",lugar_editado:"✏️ Place edited",lugar_apagado:"🗑️ Deleted place"};
 function mapDoc(d){return Object.assign({id:d.id},d.data())}
 function myChatName(){return ((perfil&&perfil.nomeCompleto)||(user&&user.displayName)||firstName()).slice(0,80)}
 function firstTok(n){return String(n||"").trim().split(/\s+/)[0]||""}
@@ -1543,7 +1705,7 @@ function viewCasaPage(){
   var h=propBoxHtml()+casaHtml();
   h+='<div class="dh">Rules of the house'+hq("rules")+'</div><div class="card"><div class="mut">• Expenses are split equally by default.<br>• Changing anyone’s share needs the approval of <b>everyone</b> in the house.<br>• Everything that is changed is recorded in the History.</div></div>';
   h+='<div class="dh">Split</div><div class="lst"><button class="mrow" data-go="pessoas"><span class="mi-i">👥</span><span class="mi-t"><b>People and shares</b><small>'+esc(act.map(function(p){return p.nome+" "+pctf(p.pct)+"%"}).join(" · "))+'</small></span><span class="chev">›</span></button></div>';
-  h+='<div class="dh">Currency'+hq("currency")+'</div><div class="lst"><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Currency</div></div><select id="c_cur" class="mini">'+["€","£","$"].map(function(m){return '<option'+(m===cfg.cur?" selected":"")+'>'+m+'</option>'}).join("")+'</select></div></div></div>';
+  h+=depHtml();h+='<div class="dh">Currency'+hq("currency")+'</div><div class="lst"><div class="rw"><div class="rw-m"><div class="rw-t"><div class="hd">Currency</div></div><select id="c_cur" class="mini">'+["€","£","$","CHF","SEK","NOK","DKK","PLN","CZK","HUF","RON","BGN","ISK","TRY","CAD","AUD","NZD","MXN","JPY"].map(function(m){return '<option'+(m===cfg.cur?" selected":"")+'>'+m+'</option>'}).join("")+'</select></div></div></div>';
   return h+(msg?'<div class="warn">'+esc(msg)+'</div>':'');
 }
 function loadLogsH(){logsHBusy=true;db.collection("logs").orderBy("quando","desc").limit(120).get().then(function(sn){logsH=sn.docs.map(mapDoc);logsHOk=true;logsHBusy=false;render()}).catch(function(){logsHOk=true;logsHBusy=false;msg="Couldn't load the history.";render()})}
@@ -1699,7 +1861,7 @@ var TUT=[
 ["➕","Adding an expense","The + button","<ul><li>Tap <b>+ Add</b> in the bottom bar.</li><li>Type the <b>Amount</b>.</li><li>Choose <b>Who paid</b>. Tap more than one if several people paid.</li><li>Under <b>Split between</b>, untick anyone who did not take part.</li><li>Choose the <b>Category</b>, the <b>Place</b> (quick buttons help), what was bought and the <b>Date</b>.</li><li>The grey box shows who owes whom. Tap <b>Save</b>. A message with Undo appears for a few seconds.</li></ul><p>Tip: choosing a place you used before fills in the category and payer automatically.</p>"],
 ["🧾","When several people paid","Already split bills","<ul><li>For a restaurant bill where each person paid their own part, tap <b>Everyone paid (already split)</b>, or select the people who paid.</li><li>A box <b>How much each person paid</b> appears, pre-filled from the split. Change it if the amounts differ.</li><li>The line below turns green when the amounts match the total. Tap Recalculate to reset them.</li></ul>"],
 ["💸","Settling up","Paying each other back","<ul><li><b>Home</b> shows how much you owe or are owed, and who to pay.</li><li>Tap <b>Send</b> to share the amount (with the payment details of the receiver) on WhatsApp or any app.</li><li>After paying, tap <b>Mark as paid</b>. The balance updates for the whole house.</li><li>On Home, <b>This month</b> and <b>Earlier months</b> are shown separately. If both exist, Mark as paid asks whether to pay everything or this month only.</li><li>To pay a single expense, open it and use <b>Settle this expense</b>. Payments made for the month or for everything also mark the expenses they cover as settled, oldest first.</li><li>Made a mistake? Open the settlement in the list and tap Undo settlement.</li><li><b>See calculation</b> explains how the amounts were reached: what each one paid minus their share.</li></ul>"],
-["📊","Expenses and reports","List, Split and charts","<ul><li>The <b>Expenses</b> tab has two views: <b>List</b> and <b>Split</b>.</li><li>Use ‹ › to change month or <b>View all</b> for every month.</li><li>In List you can search and filter by payer or category. Tap an expense to <b>Edit</b>, <b>Repeat</b>, attach a <b>Receipt</b> or <b>Delete</b>.</li><li>In Split you see what is still to settle, who paid how much, the last 6 months chart and spending by category. <b>Share summary</b> sends a short report.</li></ul>"],
+["🗺️","Map of places","Save markets, restaurants, bars…","<ul><li>Open <b>More > Map</b> (or add it to your Home shortcuts). Tap <b>Add place</b>, give it a name and a type.</li><li>Paste a <b>Google Maps link</b> or type the address. A link with coordinates places the pin by itself. You can also tap <b>Use my location</b> or <b>Choose on the map</b>.</li><li><b>Who can see it:</b> the whole house, only some people you pick, or only you.</li><li>Tap a pin or a place to <b>Open in Google Maps</b>, get <b>Directions</b>, <b>Share</b>, edit or delete it (only the person who added it can edit or delete).</li><li><b>Near me</b> sorts the places by distance.</li></ul>"],["🧹","Chores, deposit and bills by days","Living together","<ul><li><b>More > Chores</b>: create a task, choose how often it rotates and who takes turns. The app shows whose turn it is; tap <b>Done</b> when finished.</li><li><b>My house > Deposit</b>: save the total deposit and what each person put in. Type the amount you get back to see each person's part.</li><li><b>New expense > Split by days</b>: optional. By default everyone pays their normal share. Turn it on only when someone stayed fewer days in the period of a bill: they pay in proportion.</li></ul>"],["📊","Expenses and reports","List, Split and charts","<ul><li>The <b>Expenses</b> tab has two views: <b>List</b> and <b>Split</b>.</li><li>Use ‹ › to change month or <b>View all</b> for every month.</li><li>In List you can search and filter by payer or category. Tap an expense to <b>Edit</b>, <b>Repeat</b>, attach a <b>Receipt</b> or <b>Delete</b>.</li><li>In Split you see what is still to settle, who paid how much, the last 6 months chart and spending by category. <b>Share summary</b> sends a short report.</li></ul>"],
 ["🔔","Notices and shopping list","The noticeboard","<ul><li>Open the <b>Notices</b> tab. Choose <b>Notice</b> or <b>Shopping list</b>, type and tap Add.</li><li>For the shopping list, type an item and tap Add (or separate several with commas). Each item is its own row: tap to tick it, ✕ to remove it.</li><li><b>Pin to top</b> keeps a notice up there. <b>Date and recipient</b> adds a due date (it shows in the Calendar; add ⭐ Important to see a countdown on Home) and who it is for.</li><li>Tap <b>Mark as done</b> when finished. Use the chips to see Pending, Completed, All or Just mine.</li></ul>"],
 ["📅","Calendar","Events, menus and shopping","<ul><li>Open <b>Notices</b> and choose <b>Calendar</b>. Use ‹ › to change month, or tap the month name to pick a month and year.</li><li>Tap a day to see it hour by hour, like Outlook. Notices with a date, recurring bills and Irish public holidays appear on their own.</li><li><b>＋ Event</b>: title, date, start and end time (or All day), repeat (daily, weekly, monthly, yearly), who it is for and ⭐ Important.</li><li><b>🍽 Menu</b>: add one or more meals for the day (naming them is optional) and list the ingredients. Tap <b>Add to shopping list</b> to send the ingredients to the shopping list, or add the whole week at once.</li><li>Home only shows what is planned for <b>today</b> and the things marked <b>⭐ Important</b>, with a countdown.</li></ul>"],
 ["🔁","Recurring bills","Rent, electricity, internet","<ul><li>Go to <b>More > Recurring bills</b> and create the bill with the name, amount, due day, who pays and category.</li><li>Turn on <b>Amount changes every month</b> for bills like electricity: the app asks for the amount each time.</li><li>Under <b>Who will pay</b>, untick the people who do not share the bill. Choose <b>Private</b> and only you will see that bill and the expense it creates.</li><li>When a bill is due or overdue, Home shows it. Tap <b>Add</b> and the expense is created.</li></ul>"],
@@ -1803,7 +1965,7 @@ function bindAuth(v){
   var ms=$("me_sel");if(ms)ms.onchange=function(){setMe(ms.value)};
   Array.prototype.forEach.call(v.querySelectorAll("[data-iam]"),function(b){b.onclick=function(){setMe(b.getAttribute("data-iam"))}});
 }
-var SUBS=["travel","trp","pais","plc","food","ov","trans","cmp","viag","cobr","env","preco","bkp","meta","gast","sal","chk","docs","fx","pessoas","tema","orc","conta","fixas","arq","hist","doar","casa","perfil","log","msg","tut"];
+var SUBS=["travel","trp","pais","plc","food","ov","trans","cmp","viag","cobr","env","preco","bkp","meta","gast","sal","chk","docs","fx","pessoas","tema","orc","conta","fixas","arq","hist","doar","casa","perfil","log","msg","tut","mapa","tarefas"];
 var doarOpt="";
 function copyTxt(t){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){toast("Copied ✅")}).catch(function(){toast(t)});else toast(t)}
 function viewDoar(){
@@ -1837,7 +1999,7 @@ function ieGet(){
 function ieSave(){var o=ieGet();try{localStorage.setItem(ieKey(),JSON.stringify(o))}catch(e){}
   if(db&&db.root&&user&&ieDone)db.collection("privado").doc(user.uid).set(o).catch(function(){})}
 var IE_ISO={"€":"EUR","£":"GBP","$":"USD"},fxBusy=false,fxErr="";
-function ieFetchFx(force){var s=ieGet(),b=IE_ISO[cfg.cur];if(fxBusy||!b||(!force&&s.fxd===today()))return;fxBusy=true;fxErr="";
+function ieFetchFx(force){var s=ieGet(),b=IE_ISO[cfg.cur]||(/^[A-Z]{3}$/.test(cfg.cur)?cfg.cur:"");if(fxBusy||!b||(!force&&s.fxd===today()))return;fxBusy=true;fxErr="";
   fetch("https://api.frankfurter.dev/v1/latest?base="+b+"&symbols=BRL").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){var n=j&&j.rates&&+j.rates.BRL;if(!(n>0))throw 0;s.fx=Math.round(n*10000)/10000;s.fxd=today();ieSave()}).catch(function(){fxErr="Couldn't get today's rate. Type it manually."}).then(function(){fxBusy=false;render()})}
 function ieNum(v){var n=parseFloat(String(v).replace(",","."));return isFinite(n)&&n>0?n:0}
 function ieR(n){return n.toLocaleString("en-IE",{minimumFractionDigits:2,maximumFractionDigits:2})}
@@ -1896,13 +2058,14 @@ function bindIe(v){
   if(fa&&fb&&rt){fa.oninput=function(){var n=ieNum(fa.value);fb.value=n?(n*rt).toFixed(2):""};fb.oninput=function(){var n=ieNum(fb.value);fa.value=n?(n/rt).toFixed(2):""}}
 }
 function helpKey(){return tab==="avisos"&&avView==="cal"?"cal":tab}
-function ptitle(){return tab==="nova"&&editId?"Edit expense":({lista:"Expenses",div:"Expenses",nova:"New expense",avisos:avView==="cal"?"Calendar":"Noticeboard",mais:"More",travel:"Travel",pessoas:"People",tema:"Appearance",orc:"Limits",doar:"Support the app",conta:"Account",casa:"My house",perfil:"My profile",log:"History",msg:"Message the admin",fixas:"Recurring bills",arq:"Files",hist:"Bin",gast:"Spending history",meta:"Savings goal",cobr:"Who owes you",cmp:"Compare months",trans:"Dublin transport",viag:"Trips and events",env:"Money sent to Brazil",preco:"Price book",bkp:"Backup",tut:"Tutorial",chk:"Arrival checklist",docs:"Documents",fx:"Currency",sal:"Monthly salary",ov:"Monthly overview",pais:"Countries visited",plc:"Places and photos",food:"Food list",trp:"Trip planner"})[tab]||""}
+function ptitle(){return tab==="nova"&&editId?"Edit expense":({lista:"Expenses",div:"Expenses",nova:"New expense",avisos:avView==="cal"?"Calendar":"Noticeboard",mais:"More",travel:"Travel",pessoas:"People",tema:"Appearance",orc:"Limits",doar:"Support the app",conta:"Account",casa:"My house",perfil:"My profile",log:"History",msg:"Message the admin",fixas:"Recurring bills",arq:"Files",hist:"Bin",gast:"Spending history",meta:"Savings goal",cobr:"Who owes you",cmp:"Compare months",trans:"Dublin transport",viag:"Trips and events",env:"Money sent to Brazil",preco:"Price book",bkp:"Backup",tut:"Tutorial",chk:"Arrival checklist",docs:"Documents",fx:"Currency",sal:"Monthly salary",ov:"Monthly overview",pais:"Countries visited",plc:"Places and photos",food:"Food list",trp:"Trip planner",mapa:"Map",tarefas:"Chores"})[tab]||""}
 function render(){
   var soft=rqSoft;rqSoft=false;
   var rf=!!(document.activeElement&&document.activeElement.id==="n_t");
   refMap=null;
   if(tab!==shownTab){shownTab=tab;if(!popping){try{history.pushState({t:tab},"")}catch(e){}}}popping=false;
-  if(tab!=="nova"){pre=null;preViag="";catT=false;whoT=false;sdraft=[];sopen=false}
+  if(tab!=="nova"){pre=null;preViag="";catT=false;whoT=false;sdraft=[];sopen=false;dyOn=false;dyD={};dyTot=30}
+  if(tab!=="mapa"){mpFit=true;mpPick=false;mpSel=""}
   if(tab!=="fixas"){fxPriv=false;fxParts=null;fxVar=false}
   items=itemsAll.filter(visX);
   if(ready&&me&&(notas.length||evs.length||fxAll().length))checkRem();
@@ -1924,7 +2087,7 @@ function render(){
   if(db&&user&&needCasa()){v.innerHTML=viewCasa();bindAuth(v);return}
   if(db&&user&&needWho()){v.innerHTML=viewWho();bindAuth(v);return}
   var list=items.filter(inPeriod),listAll=itemsAll.filter(inPeriod),tch=v.getAttribute("data-tab")!==tab;v.setAttribute("data-tab",tab);v.classList.toggle("anim",tch);
-  var vh=(tab==="inicio"?"":'<div class="pt">'+(sub?'<button class="back" data-go="'+(["trp","pais","plc","food"].indexOf(tab)>-1?"travel":"mais")+'" aria-label="Back">‹</button>':'')+'<h2>'+esc(ptitle())+'</h2>'+hq(helpKey())+'</div>')+(tab==="inicio"?viewInicio():tab==="nova"?viewNova():tab==="lista"?viewLista(list):tab==="div"?viewDiv(list,listAll):tab==="hist"?viewHist():tab==="avisos"?avSeg()+(avView==="cal"?viewCal():viewAvisos()):tab==="mais"?viewMais():tab==="fixas"?viewFixas():tab==="arq"?viewArq():tab==="pessoas"?viewPessoas():tab==="tema"?viewTema():tab==="orc"?viewOrc():tab==="doar"?viewDoar():tab==="casa"?viewCasaPage():tab==="perfil"?viewPerfil():tab==="log"?viewLog():tab==="msg"?viewMsg():tab==="tut"?viewTut():tab==="gast"?viewGastos():tab==="meta"?viewMeta():tab==="cobr"?viewCobr():tab==="cmp"?viewCmp():tab==="trans"?viewTrans():tab==="viag"?viewViag():tab==="env"?viewEnv():tab==="preco"?viewPreco():tab==="bkp"?viewBkp():tab==="chk"?viewChk():tab==="docs"?viewDocs():tab==="fx"?viewFx():tab==="sal"?viewSal():tab==="ov"?viewOv():tab==="pais"?viewPais():tab==="plc"?viewPlc():tab==="food"?viewFood():tab==="trp"?viewTrp():tab==="travel"?viewTravel():viewConta());
+  var vh=(tab==="inicio"?"":'<div class="pt">'+(sub?'<button class="back" data-go="'+(["trp","pais","plc","food"].indexOf(tab)>-1?"travel":"mais")+'" aria-label="Back">‹</button>':'')+'<h2>'+esc(ptitle())+'</h2>'+hq(helpKey())+'</div>')+(tab==="inicio"?viewInicio():tab==="nova"?viewNova():tab==="lista"?viewLista(list):tab==="div"?viewDiv(list,listAll):tab==="hist"?viewHist():tab==="avisos"?avSeg()+(avView==="cal"?viewCal():viewAvisos()):tab==="mais"?viewMais():tab==="fixas"?viewFixas():tab==="arq"?viewArq():tab==="pessoas"?viewPessoas():tab==="tema"?viewTema():tab==="orc"?viewOrc():tab==="doar"?viewDoar():tab==="casa"?viewCasaPage():tab==="perfil"?viewPerfil():tab==="log"?viewLog():tab==="msg"?viewMsg():tab==="tut"?viewTut():tab==="gast"?viewGastos():tab==="meta"?viewMeta():tab==="cobr"?viewCobr():tab==="cmp"?viewCmp():tab==="trans"?viewTrans():tab==="viag"?viewViag():tab==="env"?viewEnv():tab==="preco"?viewPreco():tab==="bkp"?viewBkp():tab==="chk"?viewChk():tab==="docs"?viewDocs():tab==="fx"?viewFx():tab==="sal"?viewSal():tab==="ov"?viewOv():tab==="pais"?viewPais():tab==="plc"?viewPlc():tab==="food"?viewFood():tab==="trp"?viewTrp():tab==="travel"?viewTravel():tab==="mapa"?viewMapa():tab==="tarefas"?viewTarefas():viewConta());
   if(soft&&!tch&&vh0===vh){v._vh=vh;syncJoint();return}
   v._vh=vh;v.innerHTML=vh;
   var each=function(sel,fn){Array.prototype.forEach.call(v.querySelectorAll(sel),fn)};
@@ -1953,11 +2116,11 @@ function render(){
     var cpk=$("cat_pick");if(cpk)cpk.onclick=pickCat;
     each("[data-st]",function(b){b.onclick=function(){$("f_l").value=b.getAttribute("data-st");fromLast()}});$("f_l").onchange=fromLast;
     var spCb=function(){fillPay();payChk();upd()};
-    $("f_v").oninput=function(){fillPay();payChk();upd();sumSplit()};drawPay();paintSplit(spCb);
+    $("f_v").oninput=function(){fillPay();payChk();upd();sumSplit()};drawPay();paintSplit(spCb);dyBind(spCb);
     var spt=$("sp_t");if(spt)spt.onclick=function(){sopen=!sopen;if(sopen&&!sdraft.length)sdraft=[{n:"",v:"",p:[]}];spt.className="chip"+(sopen?" on":"");paintSplit(spCb);spCb()};
     if(editId||pre){fillPay();payChk();upd()}
     if(!editId)setTimeout(function(){var fv=$("f_v");if(fv&&!fv.value)fv.focus()},80);
-    each("[data-pt]",function(b){b.onclick=function(){var id=b.getAttribute("data-pt"),ids=cfg.pessoas.filter(function(p){return p.ativo!==false}).map(function(p){return p.id}),c2=parts?parts.slice():ids.slice(),i=c2.indexOf(id);if(i>-1){if(c2.length<=1)return;c2.splice(i,1)}else c2.push(id);parts=c2.length===ids.length?null:c2;each("[data-pt]",function(x){var on=!parts||parts.indexOf(x.getAttribute("data-pt"))>-1;x.className="chip"+(on?" on":"")});fillPay();payChk();upd()}});
+    each("[data-pt]",function(b){b.onclick=function(){var id=b.getAttribute("data-pt"),ids=cfg.pessoas.filter(function(p){return p.ativo!==false}).map(function(p){return p.id}),c2=parts?parts.slice():ids.slice(),i=c2.indexOf(id);if(i>-1){if(c2.length<=1)return;c2.splice(i,1)}else c2.push(id);parts=c2.length===ids.length?null:c2;each("[data-pt]",function(x){var on=!parts||parts.indexOf(x.getAttribute("data-pt"))>-1;x.className="chip"+(on?" on":"")});fillPay();payChk();dyPaint(spCb);upd()}});
     var fcn=$("f_c");if(fcn)fcn.onclick=function(){editId="";setWho(me?gkey(me):whos[0]);render()};
     $("f_s").onclick=function(){
       var val=toCents($("f_v").value);if(val<=0){msg="Enter a valid amount.";render();return}
@@ -1967,7 +2130,7 @@ function render(){
       var isp=!editId&&sopen?itemSplit(val):null;if(isp&&isp.err){toast(isp.err);return}
       var rf=$("f_r")&&fpFiles($("f_r"))[0],d=$("f_d").value||today(),data={tipo:"compra",pid:pid0,valor:val,data:d,cat:cat,local:$("f_l").value.trim(),itens:$("f_i").value.trim(),div:isp?isp.div:snapDiv(),viag:$("f_t").value.trim().slice(0,40),lanc:me||"",criado:Date.now()};if(isp)data.itd=isp.rows;if(pg)data.pagos=pg;
       if(editId){saveEdit(editId,{pid:data.pid,valor:data.valor,data:d,cat:cat,local:data.local,itens:data.itens,viag:data.viag,pagos:pg||(db?firebase.firestore.FieldValue.delete():null)});msg="";mon=d.slice(0,7);all=false;tab="lista";editId="";setWho(me?gkey(me):whos[0]);render();return}
-      msg="";tab="inicio";parts=null;var svp=save(data,"Saved ✅");if(rf&&db&&user)svp.then(function(ref){if(ref)uploadReceipt(ref.id,rf,data)});sdraft=[];sopen=false;setWho(me?gkey(me):whos[0]);if(!db)return;render();
+      msg="";tab="inicio";parts=null;dyOn=false;dyD={};dyTot=30;var svp=save(data,"Saved ✅");if(rf&&db&&user)svp.then(function(ref){if(ref)uploadReceipt(ref.id,rf,data)});sdraft=[];sopen=false;setWho(me?gkey(me):whos[0]);if(!db)return;render();
     };
   }
   if(tab==="avisos"&&avView==="board"){
@@ -2018,6 +2181,7 @@ function render(){
   each("[data-ph]",function(b){b.onclick=function(){openArq(b.getAttribute("data-ph"))}});
   each("[data-pl]",function(b){b.onclick=function(){sheetPlc(b.getAttribute("data-pl"))}});
   each("[data-padd]",function(b){b.onclick=function(){sheetPlcForm("")}});
+  extBind(each);
   each("[data-pvw]",function(b){b.onclick=function(){plcView=b.getAttribute("data-pvw");render()}});
   each("[data-fv]",function(b){b.onclick=function(){foodView=b.getAttribute("data-fv");render()}});
   each("[data-ft]",function(b){b.onclick=function(){sheetFood(b.getAttribute("data-ft"))}});
@@ -2110,6 +2274,8 @@ function startData(){
   var em0=(user.email||"").toLowerCase(),mapA=function(sn){return sn.docs.map(function(d){return Object.assign({id:d.id},d.data())})};
   db.collection("arquivos").where("escopo","==","casa").onSnapshot(function(sn){arqCasa=mapA(sn);if(ready&&!typing())rq()},function(){});
   db.collection("arquivos").where("ver","array-contains",em0).onSnapshot(function(sn){arqVer=mapA(sn);if(ready&&!typing())rq()},function(){});
+  db.collection("lugares").where("escopo","==","casa").onSnapshot(function(sn){mpCasa=mapA(sn);if(ready&&!typing())rq()},function(){});
+  db.collection("lugares").where("ver","array-contains",em0).onSnapshot(function(sn){mpVer=mapA(sn);if(ready&&!typing())rq()},function(){});
   db.collection("conjuntas").where("ver","array-contains",em0).onSnapshot(function(sn){jsal={};sn.docs.forEach(function(d){jsal[d.id]=+d.data().sal||0});if(ready&&!typing())rq()},function(){});
   db.collection("fixas").onSnapshot(function(s){fixas=s.docs.map(function(d){return Object.assign({id:d.id},d.data())});if(ready&&!typing())rq()},function(){});
   db.collection("membros").onSnapshot(function(sn){members=mapA(sn);acesso={vinculos:members.map(function(m){return{email:(m.email||"").toLowerCase(),pid:m.pid||"",nome:m.nome||""}})};if(ready&&typing())return;rq()},function(){});
