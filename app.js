@@ -834,7 +834,25 @@ function expPayHtml(x){var er=expSt(x);if(!er.length)return "";
 function bindExpPay(o,x){var er=expSt(x);
   Array.prototype.forEach.call(o.querySelectorAll("[data-ps]"),function(b){b.onclick=function(){var e=er[+b.getAttribute("data-ps")];if(e)shareAc(gfirst(e.s.de)+","+gfirst(e.s.para)+","+e.rem)}});
   Array.prototype.forEach.call(o.querySelectorAll("[data-pq]"),function(b){b.onclick=function(){var e=er[+b.getAttribute("data-pq")];if(!e||e.rem<=1)return;closeSheet();
-    save({tipo:"acerto",de:gfirst(e.s.de),para:gfirst(e.s.para),valor:e.rem,data:today(),mes:(x.data||today()).slice(0,7),ref:x.id,refNome:x.local||catOf(x.cat)[2],lanc:me||"",criado:Date.now()},"Marked as paid ✅")}})}
+    var rows=er.filter(function(q){return q.s.de===e.s.de&&q.rem>1}).map(function(q){return{de:q.s.de,para:q.s.para,dn:gname(q.s.de),pn:gname(q.s.para),max:q.rem}});
+    rows.sort(function(a,c){return (c.para===e.s.para)-(a.para===e.s.para)});
+    payPick(rows,function(r,v){save({tipo:"acerto",de:gfirst(r.de),para:gfirst(r.para),valor:v,data:today(),mes:(x.data||today()).slice(0,7),ref:x.id,refNome:x.local||catOf(x.cat)[2],lanc:me||"",criado:Date.now()},"Marked as paid ✅")})}})}
+function payPick(rows,onSave){
+  var sel=0,r0=rows[0];
+  var h='<div class="sh-h"><span class="ci xl" style="--c:var(--ac)">💸</span><div><div class="mut">Mark as paid</div><div class="hd" style="font-size:17px">'+esc(r0.dn)+' pays</div></div></div>';
+  if(rows.length>1)h+='<div class="dh" style="margin-top:4px">Pay to</div><div class="lst">'+rows.map(function(r,i){return '<button class="mrow" data-pk="'+i+'"><span class="mi-t"><b>'+esc(r.pn)+'</b><small>owes up to '+fmt(r.max)+'</small></span><span class="tick" data-tk="'+i+'"></span></button>'}).join("")+'</div>';
+  else h+='<div class="mut" style="margin:0 2px 6px">To <b>'+esc(r0.pn)+'</b></div>';
+  h+='<label>Amount</label><input id="pk_v" inputmode="decimal"><div class="mut" id="pk_m" style="margin:4px 4px 0"></div><button class="btn" id="pk_ok">Mark as paid</button>';
+  openSheet(h,function(o){
+    var inp=o.querySelector("#pk_v"),ms=o.querySelector("#pk_m");
+    function pick(i){sel=i;var r=rows[i];inp.value=(r.max/100).toFixed(2);ms.innerHTML='Up to '+fmt(r.max)+' to '+esc(r.pn)+'. Type less to pay only part of it.';Array.prototype.forEach.call(o.querySelectorAll("[data-tk]"),function(t){t.textContent=+t.getAttribute("data-tk")===i?"✓":""})}
+    Array.prototype.forEach.call(o.querySelectorAll("[data-pk]"),function(b){b.onclick=function(){pick(+b.getAttribute("data-pk"))}});
+    pick(0);
+    o.querySelector("#pk_ok").onclick=function(){var r=rows[sel],v=Math.round((parseFloat(String(inp.value).replace(",","."))||0)*100);
+      if(v<1){ms.innerHTML='Enter an amount.';return}
+      if(v>r.max+1){ms.innerHTML='That is more than '+fmt(r.max)+', the most owed to '+esc(r.pn)+'.';return}
+      if(v>r.max)v=r.max;closeSheet();onSave(r,v)}
+  })}
 function sheetPay(de,para,total,mes){
   openSheet('<div class="sh-h"><span class="ci xl" style="--c:var(--ac)">💸</span><div><div class="mut">Mark as paid</div><div class="hd" style="font-size:17px">'+esc(gname(gkey(de)))+' → '+esc(gname(gkey(para)))+'</div></div></div><button class="btn" data-x="all" style="margin-top:0">Pay everything · '+fmt(total)+'</button><div class="mut" style="margin:4px 4px 0">The full amount owed, including earlier months.</div><button class="btn alt" data-x="mon">Pay this month only · '+fmt(mes)+'</button><div class="mut" style="margin:4px 4px 0">'+fmt(total-mes)+' from earlier months stays pending.</div>',function(o){
     var pay=function(v,m){closeSheet();save({tipo:"acerto",de:de,para:para,valor:v,data:today(),mes:m,lanc:me||"",criado:Date.now()},"Marked as paid ✅")};
@@ -2030,8 +2048,10 @@ function render(){
   each("[data-ed]",function(b){b.onclick=function(){startEdit(b.getAttribute("data-ed"))}});
   each("[data-rs]",function(b){b.onclick=function(){restore(b.getAttribute("data-rs"))}});
   each("[data-ac]",function(b){b.onclick=function(){var p=b.getAttribute("data-ac").split(","),tv=+p[2],mk0=today().slice(0,7),mkAcerto=function(v,m){save({tipo:"acerto",de:p[0],para:p[1],valor:v,data:today(),mes:m,lanc:me||"",criado:Date.now()},"Marked as paid ✅")};
-    if(p[3]!==undefined){var mv=+p[3];if(mv>1&&mv<tv-1){sheetPay(p[0],p[1],tv,mv);return}mkAcerto(tv,mv>=tv-1?mk0:"todos");return}
-    mkAcerto(tv,(all||tab==="inicio")?"todos":mon)}});
+    var rows=[],seen={};each("[data-ac]",function(q){var a=q.getAttribute("data-ac").split(",");if(a[0]!==p[0]||seen[a[1]])return;seen[a[1]]=1;rows.push({de:a[0],para:a[1],dn:gname(gkey(a[0])),pn:gname(gkey(a[1])),max:+a[2],mv:a[3]!==undefined?+a[3]:undefined})});
+    rows.sort(function(a,c){return (c.para===p[1])-(a.para===p[1])});
+    payPick(rows,function(r,v){var m=r.mv!==undefined?(v<=r.mv+1?mk0:"todos"):((all||tab==="inicio")?"todos":mon);mkAcerto2(r,v,m)});
+    function mkAcerto2(r,v,m){save({tipo:"acerto",de:r.de,para:r.para,valor:v,data:today(),mes:m,lanc:me||"",criado:Date.now()},"Marked as paid ✅")}}});
   each("[data-pn]",function(i){i.onchange=function(){var p=P(i.getAttribute("data-pn"));if(p){p.nome=i.value.trim()||p.nome;saveCfg();render()}}});
   each("[data-pp]",function(i){i.onchange=function(){var id=i.getAttribute("data-pp");if(!pdraft){pdraft={};cfg.pessoas.forEach(function(p){pdraft[p.id]=p.pct})}pdraft[id]=Math.max(0,parseFloat(String(i.value).replace(",","."))||0);render()}});
   each("[data-pcj]",function(i){i.onchange=function(){var p=P(i.getAttribute("data-pcj"));if(p){if(i.checked&&!confirm("Joint account\n\nEveryone in the group \""+(p.grupo||"")+"\" will see each other's salary, income and spending (the total of the group is shown to all of them).\n\nOnly turn this on if you want to share your finances with them. Continue?")){i.checked=false;return}p.conj=i.checked;saveCfg();render()}}});
